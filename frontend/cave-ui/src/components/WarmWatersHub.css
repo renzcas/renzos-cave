@@ -1,0 +1,121 @@
+﻿.warm-waters {
+  margin-top: 16px;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 213, 141, 0.35);
+  background:
+    radial-gradient(circle at 50% 25%, rgba(69, 132, 152, 0.55), rgba(16, 32, 48, 0.96) 72%);
+  color: #f4d58d;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.warm-waters__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.warm-waters__title {
+  margin: 0;
+  font-size: 1.35rem;
+  letter-spacing: 0.03em;
+}
+
+.warm-waters__subtitle {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: #d6e6ec;
+}
+
+.warm-waters__scene {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.warm-waters__station {
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(11, 24, 36, 0.78);
+  border: 1px solid rgba(168, 213, 226, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.warm-waters__station-label {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ffe5a3;
+}
+
+.warm-waters__station-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #d9e8ee;
+}
+
+.warm-waters__media-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.warm-waters__media-card {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(244, 213, 141, 0.22);
+  background: rgba(9, 19, 29, 0.85);
+}
+
+.warm-waters__media-card img {
+  display: block;
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+}
+
+.warm-waters__media-caption {
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  color: #e6ecf0;
+}
+
+.warm-waters__pillars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.warm-waters__pillars-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #b8d8e3;
+}
+
+.warm-waters__pillar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.warm-waters__btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(244, 213, 141, 0.45);
+  background: rgba(24, 52, 70, 0.9);
+  color: #f4d58d;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.warm-waters__btn--active {
+  background: #f4d58d;
+  color: #102030;
+  font-weight: 700;
+}
