@@ -1,0 +1,90 @@
+﻿.hall {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #4b6478;
+  background: rgba(10, 20, 30, 0.8);
+}
+
+.hall-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.hall-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.hall-character {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.hall-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.mirror {
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(20, 30, 45, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mirror-label {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.mirror-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.mirror-bar-fill {
+  height: 100%;
+  transition: width 150ms ease;
+}
+
+.mirror-bar-fill--tension {
+  background: #e06c4f;
+}
+
+.mirror-bar-fill--ecology {
+  background: #4ca878;
+}
+
+.mirror-bar-fill--signal {
+  background: #569cd6;
+}
+
+.mirror-bar-fill--coherence {
+  background: #9cdcfe;
+}
+
+.mirror-value,
+.mirror-depth {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mirror-subrow {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.hall-footer {
+  margin-top: 12px;
+  font-size: 12px;
+  opacity: 0.8;
+}

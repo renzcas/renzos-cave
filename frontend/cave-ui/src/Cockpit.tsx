@@ -12,6 +12,7 @@ import {
 } from "./cave/chamberState";
 import type { CaveChamberMeta, CaveWorldState } from "./cave/chamberState";
 import WarmWatersHub from "./components/WarmWatersHub";
+import HallOfMirrors from "./components/HallOfMirrors";
 
 export default function Cockpit() {
   const [xp, setXp] = useState(0);
@@ -20,6 +21,7 @@ export default function Cockpit() {
   const [completed, setCompleted] = useState<string[]>([]);
   const [caveState, setCaveState] = useState<CaveWorldState>(initialCaveState);
 const [showWarmWaters, setShowWarmWaters] = useState(true);
+  const [showMirrors, setShowMirrors] = useState(true);
 
   const visibleChambers = getVisibleChambers(caveState.chamberMode);
   const activeChamber: CaveChamberMeta | undefined =
@@ -128,6 +130,13 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
             >
               {showWarmWaters ? "Hide Warm Waters" : "Warm Waters Hub"}
             </button>
+            <button
+              type="button"
+              onClick={() => setShowMirrors((prev) => !prev)}
+              style={{ fontWeight: showMirrors ? 700 : 400 }}
+            >
+              {showMirrors ? "Hide Hall of Mirrors" : "Hall of Mirrors"}
+            </button>
           </div>
         </div>
 
@@ -146,6 +155,25 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
             onSelectChamberId={(chamberId) =>
               setCaveState((prev) => selectChamberByIdState(prev, chamberId))
             }
+          />
+        )}
+
+        {showMirrors && (
+          <HallOfMirrors
+            tension={caveState.tension}
+            ecology={caveState.ecology}
+            fractalDepth={caveState.fractalDepth}
+            signalStrength={
+              (caveState as { teleCell?: { signalStrength?: number } }).teleCell
+                ?.signalStrength
+            }
+            coherence={
+              (caveState as { teleCell?: { coherence?: number } }).teleCell
+                ?.coherence
+            }
+            activeCharacter={caveState.activeCharacter}
+            activeChamberId={caveState.activeChamberId}
+            lastSource={caveState.lastSource}
           />
         )}
 
@@ -244,5 +272,6 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
     </div>
   );
 }
+
 
 
