@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useCallback, useState } from "react";
 import { tracks } from "./course/tracks";
 import {
   CAVE_CHAMBERS,
@@ -20,6 +20,7 @@ import {
   observeShadowWall,
 } from "./cave/phase1Cave";
 import { syncPhase1ToChamberState } from "./cave/phase1Sync";
+import { ShadowWallChamber } from "./game/chambers";
 import WarmWatersHub from "./components/WarmWatersHub";
 
 export default function Cockpit() {
@@ -33,6 +34,7 @@ export default function Cockpit() {
     "Landfall made. Claim the Golden Bough to unlock the Cave gate."
   );
   const [showWarmWaters, setShowWarmWaters] = useState(true);
+  const [showShadowWallSlice, setShowShadowWallSlice] = useState(true);
 
   const visibleChambers = getVisibleChambers(caveState.chamberMode);
   const activeChamber: CaveChamberMeta | undefined =
@@ -94,6 +96,26 @@ export default function Cockpit() {
       result.unlocked
     );
   }
+
+  const handleShadowWallComplete = useCallback(
+    (summary: { knowledge: number; insight: number; entropy: number }) => {
+      setPhase1State((prev) => {
+        const afterObserve =
+          prev.step === "shadow-wall" ? observeShadowWall(prev).state : prev;
+        const grown = growFirstTeleTree(afterObserve);
+        const nextPhase1 = grown.unlocked ? grown.state : afterObserve;
+
+        setCaveState((cavePrev) => syncPhase1ToChamberState(cavePrev, nextPhase1));
+        setPhase1Message(
+          `Shadow Wall solved (Knowledge +${summary.knowledge}, Entropy ${summary.entropy}). First TELE-TREE branch unlocked.`
+        );
+        return nextPhase1;
+      });
+
+      setXp((prev) => prev + 150);
+    },
+    []
+  );
 
   function handleSelectChamber(chamber: CaveChamberMeta) {
     setCaveState((prev) => selectChamberState(prev, chamber));
@@ -203,6 +225,44 @@ export default function Cockpit() {
         >
           {phase1Message}
         </pre>
+      </section>
+
+      <section
+        aria-label="Shadow Wall Vertical Slice"
+        style={{
+          marginTop: 16,
+          padding: 14,
+          border: "1px solid #9ca3af",
+          borderRadius: 8,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap",
+            marginBottom: showShadowWallSlice ? 12 : 0,
+          }}
+        >
+          <div>
+            <strong>Chamber 001 Vertical Slice — Shadow Wall</strong>
+            <div style={{ fontSize: 12, color: "#4b5563" }}>
+              WASD to move, E to observe, Q for PRE-WAVES, F to follow shadow source
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowShadowWallSlice((prev) => !prev)}
+          >
+            {showShadowWallSlice ? "Hide Chamber" : "Show Chamber"}
+          </button>
+        </div>
+
+        {showShadowWallSlice && (
+          <ShadowWallChamber onComplete={handleShadowWallComplete} />
+        )}
       </section>
 
       <section
