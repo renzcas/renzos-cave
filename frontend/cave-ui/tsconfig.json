@@ -1,23 +1,35 @@
-{
-  "compilerOptions": {
-    "target": "es2023",
-    "module": "esnext",
-    "lib": ["ES2023", "DOM"],
-    "types": ["vite/client"],
-    "skipLibCheck": true,
-
-    /* Bundler mode */
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "verbatimModuleSyntax": true,
-    "moduleDetection": "force",
-    "noEmit": true,
-
-    /* Linting */
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
-  },
-  "include": ["src"]
+﻿{
+    "compilerOptions":  {
+                            "target":  "ES2022",
+                            "useDefineForClassFields":  true,
+                            "lib":  [
+                                        "ES2022",
+                                        "DOM",
+                                        "DOM.Iterable"
+                                    ],
+                            "module":  "ESNext",
+                            "skipLibCheck":  true,
+                            "moduleResolution":  "bundler",
+                            "allowImportingTsExtensions":  true,
+                            "isolatedModules":  true,
+                            "moduleDetection":  "force",
+                            "noEmit":  true,
+                            "jsx":  "react-jsx",
+                            "strict":  true,
+                            "noUnusedLocals":  false,
+                            "noUnusedParameters":  false,
+                            "noFallthroughCasesInSwitch":  true,
+                            "types":  [
+                                          "vite/client",
+                                          "node"
+                                      ]
+                        },
+    "include":  [
+                    "src"
+                ],
+    "exclude":  [
+                    "src/main_vite_backup.ts",
+                    "node_modules",
+                    "dist"
+                ]
 }

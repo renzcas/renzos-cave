@@ -6,11 +6,20 @@ import {
   getVisibleChambers,
   initialCaveState,
   selectChamberState,
-  selectChamberByIdState,
   setChamberModeState,
   stepChamberMetrics,
 } from "./cave/chamberState";
 import type { CaveChamberMeta, CaveWorldState } from "./cave/chamberState";
+import {
+  type Phase1State,
+  claimPhase1GoldenBough,
+  createPhase1State,
+  enterPhase1Cave,
+  growFirstTeleTree,
+  isPhase2Unlocked,
+  observeShadowWall,
+} from "./cave/phase1Cave";
+import { syncPhase1ToChamberState } from "./cave/phase1Sync";
 import WarmWatersHub from "./components/WarmWatersHub";
 
 export default function Cockpit() {
@@ -19,7 +28,11 @@ export default function Cockpit() {
   const [activeModuleIndex, setActiveModuleIndex] = useState(0);
   const [completed, setCompleted] = useState<string[]>([]);
   const [caveState, setCaveState] = useState<CaveWorldState>(initialCaveState);
-const [showWarmWaters, setShowWarmWaters] = useState(true);
+  const [phase1State, setPhase1State] = useState<Phase1State>(createPhase1State);
+  const [phase1Message, setPhase1Message] = useState<string>(
+    "Landfall made. Claim the Golden Bough to unlock the Cave gate."
+  );
+  const [showWarmWaters, setShowWarmWaters] = useState(true);
 
   const visibleChambers = getVisibleChambers(caveState.chamberMode);
   const activeChamber: CaveChamberMeta | undefined =
@@ -32,6 +45,55 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
   const modIndex = modules.length ? Math.min(activeModuleIndex, modules.length - 1) : 0;
   const currentModule = modules[modIndex];
   const level = Math.floor(xp / 500) + 1;
+
+  const teleTreeLevel = phase1State.teleTreeBranches.length;
+  const phase2Ready = isPhase2Unlocked(teleTreeLevel);
+
+  function applyPhase1Transition(
+    nextPhase1: Phase1State,
+    message: string,
+    xpReward = 0,
+    didAdvance = true
+  ) {
+    setPhase1State(nextPhase1);
+    setPhase1Message(message);
+    if (didAdvance) {
+      setCaveState((prev) => syncPhase1ToChamberState(prev, nextPhase1));
+      if (xpReward > 0) {
+        setXp((prev) => prev + xpReward);
+      }
+    }
+  }
+
+  function handleClaimGoldenBough() {
+    const next = claimPhase1GoldenBough(phase1State);
+    applyPhase1Transition(next, "Golden Bough claimed. The stone gate is unlocked.", 50, true);
+  }
+
+  function handleEnterCave() {
+    const result = enterPhase1Cave(phase1State);
+    applyPhase1Transition(result.state, result.message, result.entered ? 50 : 0, result.entered);
+  }
+
+  function handleObserveShadowWall() {
+    const result = observeShadowWall(phase1State);
+    applyPhase1Transition(
+      result.state,
+      result.message,
+      result.observed ? 50 : 0,
+      result.observed
+    );
+  }
+
+  function handleGrowTeleTree() {
+    const result = growFirstTeleTree(phase1State);
+    applyPhase1Transition(
+      result.state,
+      result.message,
+      result.unlocked ? 100 : 0,
+      result.unlocked
+    );
+  }
 
   function handleSelectChamber(chamber: CaveChamberMeta) {
     setCaveState((prev) => selectChamberState(prev, chamber));
@@ -70,6 +132,78 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
           <strong>XP: {xp}</strong> | <strong>Level: {level}</strong>
         </div>
       </header>
+
+      <section
+        aria-label="Phase 1 Progression"
+        style={{
+          marginTop: 16,
+          padding: 14,
+          border: "1px solid #9ca3af",
+          borderRadius: 8,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 12,
+            justifyContent: "space-between",
+            fontSize: 13,
+            marginBottom: 10,
+          }}
+        >
+          <span>
+            Act: <strong>Phase 1 — Threshold &amp; Shadow</strong>
+          </span>
+          <span>
+            Stage: <code>{phase1State.step}</code>
+          </span>
+          <span>
+            Character: <code>{caveState.activeCharacter}</code>
+          </span>
+          <span>
+            Wave: <code>{caveState.waveBand}</code>
+          </span>
+          <span>
+            Golden Bough:{" "}
+            <strong>{phase1State.hasGoldenBough ? "Claimed" : "Unclaimed"}</strong>
+          </span>
+          <span>
+            TELE-TREE Level: <strong>{teleTreeLevel}</strong>
+            {phase2Ready ? " (Phase 2 Ready)" : ""}
+          </span>
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+          <button type="button" onClick={handleClaimGoldenBough}>
+            Claim Golden Bough
+          </button>
+          <button type="button" onClick={handleEnterCave}>
+            Enter Cave
+          </button>
+          <button type="button" onClick={handleObserveShadowWall}>
+            Observe Shadow Wall
+          </button>
+          <button type="button" onClick={handleGrowTeleTree}>
+            Grow TELE-TREE
+          </button>
+        </div>
+
+        <pre
+          style={{
+            margin: 0,
+            padding: 10,
+            borderRadius: 6,
+            background: "#f3f4f6",
+            color: "#111827",
+            fontFamily: "inherit",
+            whiteSpace: "pre-wrap",
+            fontSize: 13,
+          }}
+        >
+          {phase1Message}
+        </pre>
+      </section>
 
       <section
         aria-label="Chamber and Character Bar"
@@ -143,9 +277,12 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
               title: c.title,
               character: c.character,
             }))}
-            onSelectChamberId={(chamberId) =>
-              setCaveState((prev) => selectChamberByIdState(prev, chamberId))
-            }
+            onSelectChamberId={(chamberId) => {
+              const found = CAVE_CHAMBERS.find((c) => c.id === chamberId);
+              if (found) {
+                setCaveState((prev) => selectChamberState(prev, found));
+              }
+            }}
           />
         )}
 
@@ -211,6 +348,7 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
               setActiveTrackId(t.id);
               setActiveModuleIndex(0);
             }}
+            style={{ fontWeight: t.id === track?.id ? 700 : 400 }}
           >
             {t.title}
           </button>
@@ -220,7 +358,7 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
       <div style={{ marginTop: 16 }}>
         <h2>{currentModule?.title ?? "No Module"}</h2>
         {(currentModule?.lessons ?? []).map((lesson, idx) => {
-          const key = `${track?.id ?? "track"}-${modIndex}-${idx}`;
+          const key = `${track?.id ?? "track"}:${modIndex}:${idx}`;
           const isDone = completed.includes(key);
           return (
             <div key={key} style={{ marginBottom: 10 }}>
@@ -235,14 +373,12 @@ const [showWarmWaters, setShowWarmWaters] = useState(true);
 
       <div style={{ marginTop: 16, display: "flex", gap: 8 }}>
         <button type="button" onClick={() => setXp((prev) => prev + 75)}>
-          Lab (+75 XP)
+          +75 XP
         </button>
         <button type="button" onClick={() => setXp((prev) => prev + 100)}>
-          Challenge (+100 XP)
+          +100 XP
         </button>
       </div>
     </div>
   );
 }
-
-

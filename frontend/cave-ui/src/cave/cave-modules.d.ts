@@ -1,18 +1,13 @@
-﻿import type { CaveWorldState } from "./chamberState";
-
-declare module "./WorldScene" {
+﻿declare module "./WorldScene" {
   export class CaveWorldScene {
-    constructor(container: HTMLElement, initialState?: Partial<CaveWorldState>);
-    applyState(nextState: Partial<CaveWorldState>): Promise<void>;
-    dispose(): void;
+    constructor(...args: unknown[]);
+    [key: string]: unknown;
   }
 }
 
-declare module "./CaveCharacters" {
-  export class CaveCharactersRig {
-    constructor(parent: unknown, initialState?: Partial<CaveWorldState>);
-    applyState(nextState: Partial<CaveWorldState>): Promise<void>;
-    update(elapsed: number): void;
-    dispose(): void;
+declare module "./WorldScene.js" {
+  export class CaveWorldScene {
+    constructor(...args: unknown[]);
+    [key: string]: unknown;
   }
 }
