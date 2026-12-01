@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { CAVE_CHAMBERS, initialCaveState } from "./chamberState";
+import { createKomodoTerritory } from "./KomodoTerritory.js";
 
 const WAVE_PALETTES = {
   "d-wave": {
@@ -72,20 +74,30 @@ export class CaveWorldScene {
     this.scene.fog = new THREE.FogExp2(0x090b12, 0.045);
 
     this.camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 120);
-    this.camera.position.set(0, 2.4, 8.5);
-    this.camera.lookAt(0, 1.4, 0);
+    this.camera.position.set(0, 3.2, 11);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.05;
+    this.controls.enablePan = false;
+    this.controls.minDistance = 5;
+    this.controls.maxDistance = 16;
+    this.controls.target.set(0, -2.1, 0);
+    this.controls.update();
 
     this.containerEl.innerHTML = "";
     this.containerEl.appendChild(this.renderer.domElement);
 
-    this.ambientLight = new THREE.AmbientLight(0x222944, 0.85);
+    this.ambientLight = new THREE.AmbientLight(0x222944, 1.25);
     this.scene.add(this.ambientLight);
+
+    this.caveFillLight = new THREE.HemisphereLight(0xffd6a1, 0x443020, 1.2);
+    this.scene.add(this.caveFillLight);
 
     this.keyLight = new THREE.DirectionalLight(0x6b8cff, 2.0);
     this.keyLight.position.set(4, 8, 6);
@@ -98,17 +110,9 @@ export class CaveWorldScene {
   }
 
   _buildCoreProps() {
-    // Cave floor & shadow-wall backdrop
-    const floorGeo = new THREE.CircleGeometry(14, 48);
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1d24,
-      roughness: 0.9,
-      metalness: 0.1,
-    });
-    this.floor = new THREE.Mesh(floorGeo, floorMat);
-    this.floor.rotation.x = -Math.PI / 2;
-    this.floor.receiveShadow = true;
-    this.scene.add(this.floor);
+    this.komodoTerritory = createKomodoTerritory(18);
+    this.komodoDragon = this.komodoTerritory.getObjectByName("KomodoDragon");
+    this.scene.add(this.komodoTerritory);
 
     // Depth / fractal ring marker that scales with fractalDepth
     const ringGeo = new THREE.TorusGeometry(2.6, 0.06, 16, 64);
@@ -134,19 +138,6 @@ export class CaveWorldScene {
     this.goldenBough = new THREE.Mesh(boughGeo, boughMat);
     this.goldenBough.position.set(2.4, 1.6, -0.5);
     this.scene.add(this.goldenBough);
-
-    // Komodo guardian proxy mass (swaps/pairs with GLB or CaveCharacters.js)
-    const komodoGeo = new THREE.ConeGeometry(0.75, 2.2, 7);
-    const komodoMat = new THREE.MeshStandardMaterial({
-      color: 0x2f3e2e,
-      emissive: 0x3b0d0c,
-      roughness: 0.7,
-      metalness: 0.2,
-    });
-    this.komodoProxy = new THREE.Mesh(komodoGeo, komodoMat);
-    this.komodoProxy.rotation.z = Math.PI / 2.4;
-    this.komodoProxy.position.set(-3.2, 0.8, -1.5);
-    this.scene.add(this.komodoProxy);
 
     this.chamberRoot = new THREE.Group();
     this.scene.add(this.chamberRoot);
@@ -191,7 +182,7 @@ export class CaveWorldScene {
     // Komodo alert drives point light and proximity scale
     const alertNorm = (this.state.komodoAlert || 0) / 100;
     this.komodoLight.intensity = 0.25 + alertNorm * 3.2;
-    this.komodoProxy.scale.setScalar(0.85 + alertNorm * 0.45);
+    this.komodoDragon.scale.setScalar(0.85 + alertNorm * 0.45);
 
     // Golden Bough state
     if (this.state.goldenBoughClaimed) {
@@ -223,14 +214,11 @@ export class CaveWorldScene {
     const palette = WAVE_PALETTES[this.state.waveBand] || WAVE_PALETTES["d-wave"];
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * Math.PI * 2 * palette.pulseHz * 0.25);
 
+    this.komodoTerritory.userData.update(elapsed);
     this.keyLight.intensity = 1.5 + pulse * 0.9;
     this.depthRing.rotation.z = elapsed * 0.18;
     this.goldenBough.rotation.y = elapsed * (this.state.goldenBoughClaimed ? 1.8 : 0.6);
-
-    // Subtle camera breathing tied to ecology vs. tension
-    const ecologyBias = (this.state.ecology || 0) / 100;
-    this.camera.position.x = Math.sin(elapsed * 0.45) * (0.35 + (1 - ecologyBias) * 0.4);
-    this.camera.lookAt(0, 1.4, 0);
+    this.controls.update();
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -254,6 +242,29 @@ export class CaveWorldScene {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
     }
+    this.controls.dispose();
+
+    const geometries = new Set();
+    const materials = new Set();
+    const collectResources = (object) => {
+      if (!object.isMesh) return;
+      geometries.add(object.geometry);
+      for (const material of Array.isArray(object.material)
+        ? object.material
+        : [object.material]) {
+        materials.add(material);
+      }
+    };
+
+    this.scene.traverse(collectResources);
+    for (const model of this.loadedChamberGlbs.values()) {
+      model.traverse(collectResources);
+    }
+    geometries.forEach((geometry) => geometry.dispose());
+    materials.forEach((material) => material.dispose());
     this.renderer.dispose();
+    this.renderer.domElement.remove();
+    this.scene.clear();
+    this.loadedChamberGlbs.clear();
   }
 }

@@ -20,6 +20,7 @@ import {
   observeShadowWall,
 } from "./cave/phase1Cave";
 import { syncPhase1ToChamberState } from "./cave/phase1Sync";
+import { CaveSceneViewport } from "./cave/CaveSceneVeiwport";
 import { ShadowWallChamber } from "./game/chambers";
 import WarmWatersHub from "./components/WarmWatersHub";
 
@@ -35,6 +36,7 @@ export default function Cockpit() {
   );
   const [showWarmWaters, setShowWarmWaters] = useState(true);
   const [showShadowWallSlice, setShowShadowWallSlice] = useState(true);
+  const [showCaveScene, setShowCaveScene] = useState(true);
 
   const visibleChambers = getVisibleChambers(caveState.chamberMode);
   const activeChamber: CaveChamberMeta | undefined =
@@ -322,6 +324,13 @@ export default function Cockpit() {
             >
               {showWarmWaters ? "Hide Warm Waters" : "Warm Waters Hub"}
             </button>
+            <button
+              type="button"
+              onClick={() => setShowCaveScene((prev) => !prev)}
+              style={{ fontWeight: showCaveScene ? 700 : 400 }}
+            >
+              {showCaveScene ? "Hide 3D World" : "Show 3D World"}
+            </button>
           </div>
         </div>
 
@@ -396,6 +405,18 @@ export default function Cockpit() {
               </div>
             </div>
           </div>
+        )}
+
+        {showCaveScene && (
+          <section aria-label="3D Cave World" style={{ marginTop: 16 }}>
+            <div style={{ marginBottom: 8, fontSize: 12, color: "#6b7280" }}>
+              Drag to look around · scroll to zoom · animated Komodo territory
+            </div>
+            <CaveSceneViewport
+              worldState={caveState}
+              style={{ height: 420, borderRadius: 8 }}
+            />
+          </section>
         )}
       </section>
 
