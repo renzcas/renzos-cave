@@ -1,11 +1,11 @@
 # Cave Save-State Schema
 
 The Cave stores its world checkpoint in browser `localStorage` under
-`renzos-cave.phase1-checkpoint.v2`. The JSON document's `version` is `2`.
+`renzos-cave.phase1-checkpoint.v3`. The JSON document's `version` is `3`.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "phase1State": {
     "step": "level-one-chamber",
     "hasLanded": true,
@@ -50,7 +50,12 @@ The Cave stores its world checkpoint in browser `localStorage` under
     "first-chamber-relic"
   ],
   "playerPosition": { "x": 7.6, "z": -8.7 },
-  "xp": 450
+  "xp": 450,
+  "hallOfEchoes": {
+    "recordedFragments": ["observation"],
+    "civilizationFragmentII": false,
+    "xpAwarded": false
+  }
 }
 ```
 
@@ -67,19 +72,27 @@ The Cave stores its world checkpoint in browser `localStorage` under
 - `playerPosition` stores the player's X/Z location. The camera orbit and
   transient UI state are not stored.
 - `xp` stores the player's current XP total.
+- `hallOfEchoes` stores the three validated fragment IDs, the Civilization
+  Fragment II reward flag, and `xpAwarded`. Older checkpoints may omit it and
+  load with empty Hall progress. The reward transition grants 100 XP once;
+  loading the saved checkpoint restores the saved XP total and never awards
+  XP.
 
 ## Migration and validation
 
-The loader checks the v2 key first, then accepts the previous
-`renzos-cave.phase1-checkpoint.v1` key and version-1 document shape. The new
-`firstChamberRelicRecovered` flag defaults to `false` when absent. On the first
-subsequent save, the checkpoint is written using v2.
+The loader checks the v3 key first, then the v2 and v1 keys. It accepts
+version-2 and version-1 documents and migrates them forward; absent Hall state
+defaults to no fragments and no reward. The
+`firstChamberRelicRecovered` flag defaults to `false` when absent. On the next
+save, the checkpoint is written using v3.
 
 If no checkpoint exists, the loader migrates quest IDs from
 `renzos-cave.quest-progress.v1`, places the player at the default spawn, and
 derives XP from restored Phase 1 milestones. Corrupt or unsupported checkpoint
 data produces a visible notice and falls back to validated legacy quest
-progress. Browser storage errors are also surfaced in the Quest Journal.
+progress. Invalid Hall-only state resets Hall progress to its empty defaults
+and displays a notice while preserving an otherwise valid Cave checkpoint.
+Browser storage errors are also surfaced in the Quest Journal.
 
 The checkpoint is saved after changes to Phase 1, cave state, quest progress,
 player position, or XP, and once more on page hide using the most recent player

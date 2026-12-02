@@ -224,6 +224,49 @@ test("loads the 3D Cave and completes the playable quest slice", async ({
       .getByRole("region", { name: "Quest Journal" })
       .locator('[data-quest-id="first-chamber-relic"]')
   ).toHaveAttribute("data-quest-status", "completed");
+  const hallQuest = page.getByTestId("hall-of-echoes-quest");
+  await expect(hallQuest).toBeVisible();
+  await expect(hallQuest).toContainText("Echo Fragments recorded: 0/3");
+  await page.getByRole("button", { name: "Enter Hall of Echoes" }).click();
+  const hall = page.getByRole("dialog", { name: "Hall of Echoes" });
+  await expect(hall).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(hall.getByRole("status")).toHaveText(
+    "Observe all three pulses first."
+  );
+  await expect(hall.getByTestId("echo-pulse-status")).toHaveText(
+    "Pulse 3 of 3",
+    { timeout: 6_000 }
+  );
+  await page.keyboard.press("e");
+  await expect(hall.getByRole("status")).toHaveText(
+    "Echo Fragment I recorded — 1/3 Echo Fragments."
+  );
+  await expect(hall.getByTestId("echo-fragment-lore")).toHaveText(
+    "The first kingdom watched the stars."
+  );
+  await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
+  await hall.getByRole("button", { name: "Leave Hall of Echoes" }).click();
+  await expect(hall).not.toBeVisible();
+  await expect(hallQuest).toContainText("Echo Fragments recorded: 1/3");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
+  const reloadedHallQuest = page.getByTestId("hall-of-echoes-quest");
+  await expect(reloadedHallQuest).toContainText("Echo Fragments recorded: 1/3");
+  await expect(reloadedHallQuest).toContainText(
+    "Recorded lore: The first kingdom watched the stars."
+  );
+  await page.getByRole("button", { name: "Enter Hall of Echoes" }).click();
+  const reloadedHall = page.getByRole("dialog", { name: "Hall of Echoes" });
+  await expect(reloadedHall.getByTestId("echo-pulse-status")).toHaveText(
+    "Echo Fragment I recorded — 1/3 Echo Fragments."
+  );
+  await reloadedHall.getByRole("button", { name: "Attune Echo" }).click();
+  await expect(reloadedHall.getByRole("status")).toHaveText(
+    "Echo Fragment I is already recorded."
+  );
+  await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
 
   expect(requiredRequestFailures).toEqual([]);
   expect(pageErrors).toEqual([]);

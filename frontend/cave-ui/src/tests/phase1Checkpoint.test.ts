@@ -9,13 +9,17 @@ import {
 import {
   claimPhase1GoldenBough,
   completeShadowWallChallenge,
+  createHallOfEchoesState,
   createPhase1State,
   enterLevelOneEntrance,
   enterPhase1Cave,
+  HALL_OF_ECHOES_FRAGMENT_IDS,
   growFirstTeleTree,
   observeShadowWall,
+  recordHallOfEchoFragment,
   recoverFirstChamberRelic,
   readAncientTablet,
+  type HallOfEchoesState,
 } from "../cave/phase1Cave.ts";
 import {
   loadPhase1Checkpoint,
@@ -28,8 +32,9 @@ import type { QuestProgressStorage } from "../quests/questProgress.ts";
 const quests = parseQuestCatalog(
   readFileSync(new URL("../quests/quests.yaml", import.meta.url), "utf8")
 );
-const checkpointKey = "renzos-cave.phase1-checkpoint.v2";
-const previousCheckpointKey = "renzos-cave.phase1-checkpoint.v1";
+const checkpointKey = "renzos-cave.phase1-checkpoint.v3";
+const versionTwoCheckpointKey = "renzos-cave.phase1-checkpoint.v2";
+const versionOneCheckpointKey = "renzos-cave.phase1-checkpoint.v1";
 const legacyQuestKey = "renzos-cave.quest-progress.v1";
 
 function createStorage(): {
@@ -59,6 +64,10 @@ function createLevelOneState() {
 test("saves and restores world, quest, relic, XP, and player state", () => {
   const { storage } = createStorage();
   const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;
+  const hallOfEchoes = HALL_OF_ECHOES_FRAGMENT_IDS.reduce(
+    (state, fragment) => recordHallOfEchoFragment(state, fragment).state,
+    createHallOfEchoesState()
+  );
   const caveState = syncPhase1ToChamberState(
     selectChamberState(initialCaveState, CAVE_CHAMBERS[1]),
     phase1State
@@ -73,7 +82,8 @@ test("saves and restores world, quest, relic, XP, and player state", () => {
       "first-chamber-relic",
     ],
     playerPosition: { x: 9.2, z: -4.7 },
-    xp: 450,
+    xp: 550,
+    hallOfEchoes,
   };
 
   assert.equal(savePhase1Checkpoint(storage, snapshot, quests), null);
@@ -86,10 +96,83 @@ test("saves and restores world, quest, relic, XP, and player state", () => {
   assert.equal(restored.caveState.activeChamberId, "twin-hearth");
   assert.equal(restored.caveState.goldenBoughClaimed, true);
   assert.deepEqual(restored.completedQuestIds, snapshot.completedQuestIds);
+  assert.deepEqual(restored.hallOfEchoes, hallOfEchoes);
+  assert.equal(restored.hallOfEchoes.civilizationFragmentII, true);
+  assert.equal(restored.hallOfEchoes.xpAwarded, true);
   assert.equal(restored.notice, null);
 });
 
-test("migrates a version 1 checkpoint to the version 2 state shape", () => {
+test("records Hall fragments and grants the Civilization Fragment II XP once", () => {
+  let state = createHallOfEchoesState();
+  for (const fragment of HALL_OF_ECHOES_FRAGMENT_IDS.slice(0, 2)) {
+    const result = recordHallOfEchoFragment(state, fragment);
+    assert.equal(result.xpReward, 0);
+    state = result.state;
+  }
+
+  const completion = recordHallOfEchoFragment(
+    state,
+    HALL_OF_ECHOES_FRAGMENT_IDS[2]
+  );
+  assert.equal(completion.newlyCompleted, true);
+  assert.equal(completion.xpReward, 100);
+  assert.equal(completion.state.civilizationFragmentII, true);
+  assert.equal(completion.state.xpAwarded, true);
+
+  const duplicate = recordHallOfEchoFragment(
+    completion.state,
+    HALL_OF_ECHOES_FRAGMENT_IDS[2]
+  );
+  assert.equal(duplicate.newlyRecorded, false);
+  assert.equal(duplicate.xpReward, 0);
+  assert.deepEqual(duplicate.state, completion.state);
+
+  const previouslyAwarded = recordHallOfEchoFragment(
+    { ...state, xpAwarded: true },
+    HALL_OF_ECHOES_FRAGMENT_IDS[2]
+  );
+  assert.equal(previouslyAwarded.newlyCompleted, true);
+  assert.equal(previouslyAwarded.xpReward, 0);
+  assert.equal(previouslyAwarded.state.xpAwarded, true);
+});
+
+test("persists Fragment I across reload without awarding XP", () => {
+  const { storage } = createStorage();
+  const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;
+  const hallOfEchoes = recordHallOfEchoFragment(
+    createHallOfEchoesState(),
+    "observation"
+  ).state;
+  const checkpoint = {
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds: [
+      "golden-bough",
+      "shadow-wall",
+      "warm-waters",
+      "first-chamber-relic",
+    ],
+    playerPosition: { x: 7.6, z: -8.7 },
+    xp: 450,
+    hallOfEchoes,
+  };
+
+  assert.equal(savePhase1Checkpoint(storage, checkpoint, quests), null);
+  const restored = loadPhase1Checkpoint(storage, quests);
+  const repeated = recordHallOfEchoFragment(
+    restored.hallOfEchoes,
+    "observation"
+  );
+
+  assert.deepEqual(restored.hallOfEchoes.recordedFragments, ["observation"]);
+  assert.equal(restored.hallOfEchoes.civilizationFragmentII, false);
+  assert.equal(restored.hallOfEchoes.xpAwarded, false);
+  assert.equal(restored.xp, checkpoint.xp);
+  assert.equal(repeated.newlyRecorded, false);
+  assert.equal(repeated.xpReward, 0);
+});
+
+test("migrates a version 1 checkpoint to the version 3 state shape", () => {
   const { storage, values } = createStorage();
   const phase1State = createLevelOneState();
   const { firstChamberRelicRecovered: _unused, ...versionOnePhase } =
@@ -101,7 +184,7 @@ test("migrates a version 1 checkpoint to the version 2 state shape", () => {
     completedQuestIds: ["golden-bough", "shadow-wall", "warm-waters"],
     playerPosition: { x: 4, z: -7 },
   };
-  values.set(previousCheckpointKey, JSON.stringify(versionOneCheckpoint));
+  values.set(versionOneCheckpointKey, JSON.stringify(versionOneCheckpoint));
 
   const restored = loadPhase1Checkpoint(storage, quests);
 
@@ -109,6 +192,35 @@ test("migrates a version 1 checkpoint to the version 2 state shape", () => {
   assert.equal(restored.phase1State.firstChamberRelicRecovered, false);
   assert.deepEqual(restored.playerPosition, versionOneCheckpoint.playerPosition);
   assert.equal(restored.xp, 350);
+  assert.deepEqual(restored.hallOfEchoes, createHallOfEchoesState());
+  assert.equal(restored.notice, null);
+});
+
+test("migrates a version 2 checkpoint while preserving progress and initializing Hall state", () => {
+  const { storage, values } = createStorage();
+  const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;
+  const versionTwoCheckpoint = {
+    version: 2,
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds: [
+      "golden-bough",
+      "shadow-wall",
+      "warm-waters",
+      "first-chamber-relic",
+    ],
+    playerPosition: { x: 6, z: -8 },
+    xp: 450,
+  };
+  values.set(versionTwoCheckpointKey, JSON.stringify(versionTwoCheckpoint));
+
+  const restored = loadPhase1Checkpoint(storage, quests);
+
+  assert.equal(restored.phase1State.firstChamberRelicRecovered, true);
+  assert.deepEqual(restored.playerPosition, versionTwoCheckpoint.playerPosition);
+  assert.equal(restored.xp, versionTwoCheckpoint.xp);
+  assert.deepEqual(restored.completedQuestIds, versionTwoCheckpoint.completedQuestIds);
+  assert.deepEqual(restored.hallOfEchoes, createHallOfEchoesState());
   assert.equal(restored.notice, null);
 });
 
@@ -125,6 +237,7 @@ test("migrates existing quest progress into a valid Phase 1 checkpoint", () => {
   assert.equal(restored.phase1State.teleTreeBranches.length, 1);
   assert.equal(restored.phase1State.ancientTabletRead, true);
   assert.equal(restored.caveState.goldenBoughClaimed, true);
+  assert.deepEqual(restored.hallOfEchoes, createHallOfEchoesState());
   assert.deepEqual(restored.completedQuestIds, [
     "golden-bough",
     "shadow-wall",
@@ -189,4 +302,54 @@ test("saves valid quest IDs while reporting rejected IDs", () => {
   assert.deepEqual(restored.completedQuestIds, ["golden-bough"]);
   assert.deepEqual(restored.playerPosition, checkpoint.playerPosition);
   assert.equal(restored.xp, checkpoint.xp);
+});
+
+test("rejects a Civilization Fragment II reward without all three Echo Fragments", () => {
+  const { storage } = createStorage();
+  const phase1State = claimPhase1GoldenBough(createPhase1State());
+  const invalidHallOfEchoes: HallOfEchoesState = {
+    recordedFragments: ["observation"],
+    civilizationFragmentII: true,
+    xpAwarded: false,
+  };
+  const checkpoint = {
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds: ["golden-bough"],
+    playerPosition: { x: 2, z: 3 },
+    xp: 50,
+    hallOfEchoes: invalidHallOfEchoes,
+  };
+
+  assert.match(
+    savePhase1Checkpoint(storage, checkpoint, quests) ?? "",
+    /state is invalid/i
+  );
+});
+
+test("resets malformed Hall data without discarding a valid Cave checkpoint", () => {
+  const { storage, values } = createStorage();
+  const phase1State = claimPhase1GoldenBough(createPhase1State());
+  const checkpoint = {
+    version: 3,
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds: ["golden-bough"],
+    playerPosition: { x: 2, z: 3 },
+    xp: 75,
+    hallOfEchoes: {
+      recordedFragments: ["unknown-fragment"],
+      civilizationFragmentII: false,
+      xpAwarded: false,
+    },
+  };
+  values.set(checkpointKey, JSON.stringify(checkpoint));
+
+  const restored = loadPhase1Checkpoint(storage, quests);
+
+  assert.deepEqual(restored.phase1State, phase1State);
+  assert.deepEqual(restored.playerPosition, checkpoint.playerPosition);
+  assert.equal(restored.xp, checkpoint.xp);
+  assert.deepEqual(restored.hallOfEchoes, createHallOfEchoesState());
+  assert.match(restored.notice ?? "", /Hall of Echoes state was invalid/);
 });

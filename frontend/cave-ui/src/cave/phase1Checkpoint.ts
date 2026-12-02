@@ -17,6 +17,10 @@ import {
   observeShadowWall,
   recoverFirstChamberRelic,
   readAncientTablet,
+  createHallOfEchoesState,
+  HALL_OF_ECHOES_FRAGMENT_IDS,
+  type HallOfEchoFragmentId,
+  type HallOfEchoesState,
   type Phase1State,
   type Phase1StepId,
   type TeleTreeBranch,
@@ -32,9 +36,10 @@ import {
   type QuestProgressStorage,
 } from "../quests/questProgress.ts";
 
-const STORAGE_KEY = "renzos-cave.phase1-checkpoint.v2";
-const LEGACY_STORAGE_KEY = "renzos-cave.phase1-checkpoint.v1";
-const CHECKPOINT_VERSION = 2;
+const STORAGE_KEY = "renzos-cave.phase1-checkpoint.v3";
+const VERSION_2_STORAGE_KEY = "renzos-cave.phase1-checkpoint.v2";
+const VERSION_1_STORAGE_KEY = "renzos-cave.phase1-checkpoint.v1";
+const CHECKPOINT_VERSION = 3;
 const DEFAULT_PLAYER_POSITION = { x: 0, z: 10.5 };
 const PHASE1_STEPS: readonly Phase1StepId[] = [
   "landfall",
@@ -79,9 +84,11 @@ export interface Phase1CheckpointSnapshot {
   completedQuestIds: string[];
   playerPosition: PlayerPosition;
   xp: number;
+  hallOfEchoes?: HallOfEchoesState;
 }
 
 export interface Phase1CheckpointLoad extends Phase1CheckpointSnapshot {
+  hallOfEchoes: HallOfEchoesState;
   notice: string | null;
 }
 
@@ -91,6 +98,49 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+function isHallOfEchoFragmentId(
+  value: unknown
+): value is HallOfEchoFragmentId {
+  return (
+    typeof value === "string" &&
+    HALL_OF_ECHOES_FRAGMENT_IDS.some((id) => id === value)
+  );
+}
+
+function parseHallOfEchoesState(value: unknown): HallOfEchoesState | null {
+  if (value === undefined) return createHallOfEchoesState();
+  if (!isRecord(value) || !Array.isArray(value.recordedFragments)) return null;
+  if (
+    typeof value.civilizationFragmentII !== "boolean" ||
+    typeof value.xpAwarded !== "boolean"
+  ) {
+    return null;
+  }
+
+  const recordedFragments: HallOfEchoFragmentId[] = [];
+  for (const fragment of value.recordedFragments) {
+    if (!isHallOfEchoFragmentId(fragment)) return null;
+    recordedFragments.push(fragment);
+  }
+
+  if (new Set(recordedFragments).size !== recordedFragments.length) return null;
+  const allFragmentsRecorded = HALL_OF_ECHOES_FRAGMENT_IDS.every((fragment) =>
+    recordedFragments.includes(fragment)
+  );
+  if (
+    value.civilizationFragmentII !== allFragmentsRecorded ||
+    value.xpAwarded !== value.civilizationFragmentII
+  ) {
+    return null;
+  }
+
+  return {
+    recordedFragments,
+    civilizationFragmentII: value.civilizationFragmentII,
+    xpAwarded: value.xpAwarded,
+  };
 }
 
 function isPercent(value: unknown): value is number {
@@ -379,6 +429,7 @@ function restoreLegacyProgress(
     completedQuestIds,
     playerPosition: { ...DEFAULT_PLAYER_POSITION },
     xp: getPhase1Xp(phase1State),
+    hallOfEchoes: createHallOfEchoesState(),
     notice: combineNotices([checkpointNotice, questProgress.notice]),
   };
 }
@@ -397,7 +448,9 @@ export function loadPhase1Checkpoint(
 
   try {
     const serialized =
-      storage.getItem(STORAGE_KEY) ?? storage.getItem(LEGACY_STORAGE_KEY);
+      storage.getItem(STORAGE_KEY) ??
+      storage.getItem(VERSION_2_STORAGE_KEY) ??
+      storage.getItem(VERSION_1_STORAGE_KEY);
     if (serialized === null) {
       return restoreLegacyProgress(storage, quests);
     }
@@ -405,7 +458,9 @@ export function loadPhase1Checkpoint(
     const document: unknown = JSON.parse(serialized);
     if (
       !isRecord(document) ||
-      (document.version !== 1 && document.version !== CHECKPOINT_VERSION)
+      (document.version !== 1 &&
+        document.version !== 2 &&
+        document.version !== CHECKPOINT_VERSION)
     ) {
       throw new Error("the checkpoint version is unsupported");
     }
@@ -413,6 +468,11 @@ export function loadPhase1Checkpoint(
     const phase1State = parsePhase1State(document.phase1State);
     const caveState = parseCaveWorldState(document.caveState);
     const playerPosition = parsePlayerPosition(document.playerPosition);
+    const parsedHallOfEchoes = parseHallOfEchoesState(
+      document.hallOfEchoes
+    );
+    const hallOfEchoes =
+      parsedHallOfEchoes ?? createHallOfEchoesState();
     let xp: number | null = null;
     if (document.xp === undefined && phase1State) {
       xp = getPhase1Xp(phase1State);
@@ -427,7 +487,12 @@ export function loadPhase1Checkpoint(
       document.completedQuestIds,
       quests
     );
-    if (!phase1State || !caveState || !playerPosition || xp === null) {
+    if (
+      !phase1State ||
+      !caveState ||
+      !playerPosition ||
+      xp === null
+    ) {
       throw new Error("the checkpoint contains invalid Cave state");
     }
 
@@ -454,7 +519,13 @@ export function loadPhase1Checkpoint(
       completedQuestIds,
       playerPosition,
       xp,
-      notice: questProgress.notice,
+      hallOfEchoes,
+      notice: combineNotices([
+        questProgress.notice,
+        parsedHallOfEchoes
+          ? null
+          : "Saved Hall of Echoes state was invalid; Hall progress was reset.",
+      ]),
     };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
@@ -478,6 +549,7 @@ export function savePhase1Checkpoint(
   const phase1State = parsePhase1State(checkpoint.phase1State);
   const caveState = parseCaveWorldState(checkpoint.caveState);
   const playerPosition = parsePlayerPosition(checkpoint.playerPosition);
+  const hallOfEchoes = parseHallOfEchoesState(checkpoint.hallOfEchoes);
   const questProgress = parseQuestProgress(
     checkpoint.completedQuestIds,
     quests
@@ -486,6 +558,7 @@ export function savePhase1Checkpoint(
     !phase1State ||
     !caveState ||
     !playerPosition ||
+    !hallOfEchoes ||
     !Number.isSafeInteger(checkpoint.xp) ||
     checkpoint.xp < 0
   ) {
@@ -519,6 +592,7 @@ export function savePhase1Checkpoint(
         completedQuestIds,
         playerPosition,
         xp: checkpoint.xp,
+        hallOfEchoes,
       })
     );
     return questProgress.notice;

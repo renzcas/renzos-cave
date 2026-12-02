@@ -1,0 +1,203 @@
+# Hall of Echoes Design
+
+**Status:** Fragment I is playable and saved; Fragments II and III remain design-only
+**Route:** Resonance Chamber -> Hall of Echoes
+**Scope rule:** This is the only planned room after the Resonance Chamber. Do
+not start Hyperborea, Lemuria, Atlantis, Machine Depths, Volcano Lake, or other
+new levels until this room is playable, saveable, and tested.
+
+## Player promise
+
+Recover three Echo Fragments by observing, remembering, and recognizing
+patterns. The room has no combat, timer penalty, or consumable resource.
+
+## First-visit clarity checklist
+
+- **First five seconds:** Make the Echo Crystal the room's obvious focal point;
+  keep decorative stones visually quieter.
+- **One-screen instruction:** Show only: **Watch the crystal's three pulses.
+  Then press `[E]` to Attune Echo.** Keep the accessible button beside the
+  prompt.
+- **Progress feedback:** Display `Pulse 1 of 3`, `Pulse 2 of 3`, and
+  `Pulse 3 of 3`. After the third pulse, keep `Cycle observed — press `[E]`
+  to Attune Echo` visible until the player acts.
+- **Early input:** Before the cycle completes, show **Observe all three pulses
+  first**. This is guidance, not a failed puzzle attempt.
+- **Fragment I success:** Light the crystal and show **Echo Fragment I
+  recorded — 1/3 Echo Fragments**. A short optional chime and the journal line
+  reinforce the same event.
+- **Puzzle failure:** Sequence and glyph errors apply to Fragments II and III,
+  not Fragment I. For those later puzzles, explain the mismatch, reset only
+  the current attempt, and allow retry without XP loss.
+- **Scope clarity:** Do not introduce later-level lore or mechanics in the
+  first interaction.
+
+## Quest
+
+| Field | Definition |
+|---|---|
+| ID | `echoes-of-first-kingdom` |
+| Title | Echoes of the First Kingdom |
+| Region | Level 1 - Hall of Echoes |
+| Unlock | Complete `first-chamber-relic` by recovering the Resonance Shard |
+| Objective | Recover the Observation, Memory, and Pattern Echo Fragments |
+| Learning | Observation, memory, and pattern recognition |
+| Completion | All three fragment flags are recorded |
+| Completion event | `hall-of-echoes-complete` |
+| Reward | Civilization Fragment II and 100 XP, once |
+| Journal entry | The kingdoms were separated by ages, yet the patterns remained the same. The Cave remembers. |
+
+The three fragments contribute to one quest and one final reward. Recording
+any fragment, completing the quest, or granting its XP must be idempotent.
+
+## Room interactions
+
+### 1. Observation Echo - attend to the pulse
+
+- Place one large Echo Crystal at the room entrance.
+- On entry, the crystal starts a slow three-pulse cycle. Show a visible
+  `Pulse 1 of 3` / `Pulse 2 of 3` / `Pulse 3 of 3` status and an optional
+  sound cue.
+- After pulse three, keep the prompt visible: **Cycle observed — press `[E]`
+  to Attune Echo**. The player can interact any time after that; there is no
+  narrow timing window. An accessible **Attune Echo** button invokes the same
+  transition.
+- Pressing `[E]` early gives the clear hint **Observe all three pulses first**.
+  The crystal repeats its cycle until the fragment is collected.
+- Success records the Observation Fragment and its journal line:
+  *The first kingdom watched the stars.*
+- The crystal remains readable after completion; it cannot grant the fragment
+  twice.
+
+This tests noticing a repeated signal, not reaction speed. There is no narrow
+input window.
+
+### 2. Memory Echo - repeat the sequence
+
+- Three clearly labeled stones show the sequence **Blue, Blue, Gold**.
+- The crystal demonstrates the sequence once, then the stones dim. The player
+  can replay it on demand before activating the stones in that order.
+- A wrong choice gives a short hint and resets only this attempt. The player
+  can retry indefinitely; no progress or resources are lost.
+- Success records the Memory Fragment and its journal line:
+  *The second kingdom recorded what the first forgot.*
+
+Color is never the only cue: each stone also has a distinct icon and text
+label. The sequence is fixed, visible, and replayable.
+
+### 3. Pattern Echo - match the glyph
+
+- The wall repeats the visible motif **Open Ring, Crescent, Open Ring,
+  Crescent**. Three echo choices appear; selecting **Open Ring** correctly
+  extends the alternating pattern.
+- Distractors are a closed ring and a reflected crescent, so the player must
+  recognize the motif and match the exact glyph.
+- The player selects the exact match using `[E]` or an accessible labeled
+  control. A wrong choice explains whether shape or orientation differed and
+  allows another attempt.
+- Success records the Pattern Fragment and its journal line:
+  *The third kingdom mistook memory for wisdom.*
+
+Use explicit glyph names and orientation labels in accessible text; color is
+not required to solve it. Do not randomize the puzzle.
+
+## State and persistence
+
+Reuse the Cave checkpoint and quest systems. Do not add a separate save store.
+
+- Persist the validated `HallOfEchoesState` in the Cave checkpoint, with
+  `recordedFragments`, `civilizationFragmentII`, and `xpAwarded`.
+- Keep `civilizationFragmentII` and `xpAwarded` in the same Hall state. The
+  final-fragment transition sets both once and returns a 100 XP reward only
+  when `xpAwarded` was previously false.
+- Derive quest completion from all three fragments and persist the planned quest
+  ID `echoes-of-first-kingdom` in `completedQuestIds`.
+- Record the Civilization Fragment II journal entry once when the quest
+  completes. On load, restore the saved XP total and Hall flags; never infer or
+  re-grant XP from `civilizationFragmentII`.
+- Continue saving player X/Z position through the existing checkpoint.
+- Persist collected fragments, not a partially entered sequence or current
+  wrong-attempt state. After reload, incomplete puzzles can be replayed.
+- The checkpoint schema/key is version 3
+  (`renzos-cave.phase1-checkpoint.v3`). Load in order v3, v2, v1, then legacy
+  quest progress. Older formats initialize Hall state to no recorded
+  fragments and no reward while preserving existing route, quest, XP, and
+  position data wherever that format already stores them.
+- Invalid fragment values must be rejected or normalized using the
+  checkpoint's existing validation/reporting behavior; they must not
+  accidentally complete the quest.
+
+## Saved-progress test plan
+
+### Unit tests
+
+1. A fresh Phase 1 state has no Echo Fragments and cannot complete the quest.
+2. Each correct interaction records only its own fragment; wrong attempts
+   leave the corresponding flag unset and remain retryable.
+3. The quest and Civilization Fragment II are awarded only after all three
+   fragments are recorded.
+4. Repeating an interaction or completion event does not duplicate the quest,
+   lore entry, Civilization Fragment II, or 100 XP.
+5. A v3 checkpoint round-trip preserves each fragment flag,
+   `civilizationFragmentII`, `xpAwarded`, quest ID, lore, XP, and player
+   position.
+6. A version-2 checkpoint migrates to version 3 with all Echo Fragments unset,
+   while preserving route state, completed quests, XP, and position.
+7. A version-1 checkpoint still migrates through the supported migration
+   chain; all Echo Fragments default to unset and prior fields retain their
+   existing migration behavior.
+8. Legacy quest-only saves still migrate with Echo Fragments unset and retain
+   their existing default-spawn and XP-derivation behavior.
+9. Malformed or unknown fragment values do not complete the quest, award XP,
+   or discard otherwise valid Cave progress; reset Hall progress to defaults
+   and show a notice.
+
+### Fragment I acceptance criteria
+
+1. The Hall and its quest remain locked until `first-chamber-relic` is
+   completed.
+2. On entering, the crystal is visually identifiable as the single interactive
+   focal point and shows the one-screen instruction.
+3. The crystal visibly counts all three pulses and keeps its attune prompt
+   available after the final pulse; no timing window is required.
+4. Pressing `[E]` before pulse three does not grant progress, awards no XP,
+   and shows the early-interaction hint.
+5. After pulse three, both `[E]` and the accessible button record the same
+   Observation Fragment and journal line exactly once, with clear visual
+   feedback.
+6. The Quest Journal reports one of three fragments collected; the final quest
+   reward remains locked and no XP is awarded.
+7. Repeating the interaction after recording does not duplicate the fragment,
+   journal entry, quest progress, or XP.
+8. Reloading after Fragment I restores it as collected, leaves Fragments II
+   and III available, and restores the player's position without duplicating
+   rewards.
+
+### Browser route and reload test
+
+1. Complete the existing route through the Resonance Shard and enter the Hall
+   of Echoes.
+2. Confirm the quest is available only after the First Echo quest is complete.
+3. Verify Fragment I's pulse counter and early-interaction hint; collect it
+   with `[E]`, reload, and confirm it remains collected while the other two
+   remain available.
+4. Enter a wrong Memory sequence, confirm it is retryable, replay the
+   demonstration, then enter Blue-Blue-Gold and confirm only the Memory
+   Fragment is recorded.
+5. Choose a wrong glyph, confirm no fragment is awarded, then select Open Ring
+   to extend the displayed alternating pattern.
+6. Confirm all three fragments complete one quest and record Civilization
+   Fragment II exactly once.
+7. Reload and confirm the three fragments, quest completion, journal lore, and
+   player position in the Hall are restored without duplicating XP or rewards.
+
+## Definition of done
+
+- All three interactions are reachable and have keyboard-accessible controls.
+- Each fragment can be earned once, with unlimited non-punitive retries.
+- The quest and single reward complete only after all fragments are collected.
+- Progress, journal entry, quest completion, and player position survive
+  reloads and supported checkpoint migrations.
+- Focused unit tests and the browser route/reload test pass.
+- No additional level, external repository integration, or new persistence
+  architecture is introduced.

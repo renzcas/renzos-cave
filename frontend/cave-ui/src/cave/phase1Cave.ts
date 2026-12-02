@@ -16,6 +16,68 @@ export interface TeleTreeBranch {
   insight: string;
 }
 
+export const HALL_OF_ECHOES_FRAGMENT_IDS = [
+  "observation",
+  "memory",
+  "pattern",
+] as const;
+export type HallOfEchoFragmentId =
+  (typeof HALL_OF_ECHOES_FRAGMENT_IDS)[number];
+
+export interface HallOfEchoesState {
+  recordedFragments: HallOfEchoFragmentId[];
+  civilizationFragmentII: boolean;
+  xpAwarded: boolean;
+}
+
+export interface HallOfEchoFragmentResult {
+  state: HallOfEchoesState;
+  newlyRecorded: boolean;
+  newlyCompleted: boolean;
+  xpReward: number;
+}
+
+export function createHallOfEchoesState(): HallOfEchoesState {
+  return {
+    recordedFragments: [],
+    civilizationFragmentII: false,
+    xpAwarded: false,
+  };
+}
+
+export function recordHallOfEchoFragment(
+  state: HallOfEchoesState,
+  fragment: HallOfEchoFragmentId
+): HallOfEchoFragmentResult {
+  if (state.recordedFragments.includes(fragment)) {
+    return {
+      state,
+      newlyRecorded: false,
+      newlyCompleted: false,
+      xpReward: 0,
+    };
+  }
+
+  const recordedFragments = [...state.recordedFragments, fragment];
+  const complete = HALL_OF_ECHOES_FRAGMENT_IDS.every((id) =>
+    recordedFragments.includes(id)
+  );
+  const hasCivilizationFragmentII = state.civilizationFragmentII;
+  const newlyCompleted = complete && !hasCivilizationFragmentII;
+  const xpReward = newlyCompleted && !state.xpAwarded ? 100 : 0;
+
+  return {
+    state: {
+      recordedFragments,
+      civilizationFragmentII: hasCivilizationFragmentII || complete,
+      xpAwarded: state.xpAwarded || xpReward > 0,
+    },
+    newlyRecorded: true,
+    newlyCompleted,
+    xpReward,
+  };
+}
+
 export interface Phase1State {
   step: Phase1StepId;
   hasLanded: boolean;

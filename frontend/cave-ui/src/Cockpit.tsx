@@ -20,6 +20,9 @@ import {
   observeShadowWall,
   recoverFirstChamberRelic,
   readAncientTablet,
+  recordHallOfEchoFragment,
+  createHallOfEchoesState,
+  type HallOfEchoesState,
 } from "./cave/phase1Cave";
 import {
   loadPhase1Checkpoint,
@@ -37,6 +40,7 @@ import { ShadowWallChamber } from "./game/chambers";
 import WarmWatersHub from "./components/WarmWatersHub";
 import { QuestJournal } from "./components/QuestJournal";
 import { AvatarComparison } from "./components/AvatarComparison";
+import { HallOfEchoes } from "./components/HallOfEchoes";
 import { quests } from "./quests/questDefinitions";
 import { completeQuestForEvent } from "./quests/questCatalog";
 import {
@@ -103,6 +107,9 @@ export default function Cockpit() {
   const [phase1State, setPhase1State] = useState<Phase1State>(
     restoredCheckpoint.phase1State
   );
+  const [hallOfEchoes, setHallOfEchoes] = useState<HallOfEchoesState>(
+    restoredCheckpoint.hallOfEchoes ?? createHallOfEchoesState()
+  );
   const [phase1Message, setPhase1Message] = useState<string>(() =>
     getCheckpointMessage(restoredCheckpoint.phase1State)
   );
@@ -123,6 +130,7 @@ export default function Cockpit() {
     completedQuestIds: restoredCheckpoint.completedQuestIds,
     playerPosition: restoredCheckpoint.playerPosition,
     xp: restoredCheckpoint.xp,
+    hallOfEchoes,
   });
   checkpointRef.current = {
     phase1State,
@@ -130,6 +138,7 @@ export default function Cockpit() {
     completedQuestIds: questProgress.completedQuestIds,
     playerPosition,
     xp,
+    hallOfEchoes,
   };
 
   const handlePlayerPositionChange = useCallback((position: PlayerPosition) => {
@@ -173,6 +182,7 @@ export default function Cockpit() {
         completedQuestIds: questProgress.completedQuestIds,
         playerPosition,
         xp,
+        hallOfEchoes,
       },
       quests
     );
@@ -190,6 +200,7 @@ export default function Cockpit() {
     questProgress.completedQuestIds,
     playerPosition,
     xp,
+    hallOfEchoes,
   ]);
 
   const visibleChambers = getVisibleChambers(caveState.chamberMode);
@@ -228,6 +239,17 @@ export default function Cockpit() {
     questProgressRef.current = next;
     setQuestProgress(next);
   }, []);
+
+  const handleRecordObservation = useCallback(() => {
+    const result = recordHallOfEchoFragment(hallOfEchoes, "observation");
+    if (!result.newlyRecorded) return;
+
+    setHallOfEchoes(result.state);
+    setPhase1Message("Echo Fragment I recorded — 1/3 Echo Fragments.");
+    if (result.xpReward > 0) {
+      setXp((previous) => previous + result.xpReward);
+    }
+  }, [hallOfEchoes]);
 
   const applyPhase1Transition = useCallback((
     nextPhase1: Phase1State,
@@ -507,6 +529,12 @@ export default function Cockpit() {
         quests={quests}
         completedQuestIds={questProgress.completedQuestIds}
         notice={questProgress.notice}
+      />
+
+      <HallOfEchoes
+        state={hallOfEchoes}
+        unlocked={phase1State.firstChamberRelicRecovered}
+        onRecordObservation={handleRecordObservation}
       />
 
       <section
