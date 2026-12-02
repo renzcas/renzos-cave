@@ -20,7 +20,10 @@ import {
   observeShadowWall,
 } from "./cave/phase1Cave";
 import { syncPhase1ToChamberState } from "./cave/phase1Sync";
-import { CaveSceneViewport } from "./cave/CaveSceneVeiwport";
+import {
+  CaveSceneViewport,
+  type WorldInteractTarget,
+} from "./cave/CaveSceneVeiwport";
 import { ShadowWallChamber } from "./game/chambers";
 import WarmWatersHub from "./components/WarmWatersHub";
 
@@ -53,12 +56,12 @@ export default function Cockpit() {
   const teleTreeLevel = phase1State.teleTreeBranches.length;
   const phase2Ready = isPhase2Unlocked(teleTreeLevel);
 
-  function applyPhase1Transition(
+  const applyPhase1Transition = useCallback((
     nextPhase1: Phase1State,
     message: string,
     xpReward = 0,
     didAdvance = true
-  ) {
+  ) => {
     setPhase1State(nextPhase1);
     setPhase1Message(message);
     if (didAdvance) {
@@ -67,7 +70,7 @@ export default function Cockpit() {
         setXp((prev) => prev + xpReward);
       }
     }
-  }
+  }, []);
 
   function handleClaimGoldenBough() {
     const next = claimPhase1GoldenBough(phase1State);
@@ -98,6 +101,43 @@ export default function Cockpit() {
       result.unlocked
     );
   }
+
+  const handleWorldInteract = useCallback(
+    (target: WorldInteractTarget) => {
+      if (target === "golden-bough") {
+        if (phase1State.hasGoldenBough) return;
+        const next = claimPhase1GoldenBough(phase1State);
+        applyPhase1Transition(
+          next,
+          "Golden Bough claimed. The stone gate is unlocked.",
+          50,
+          true
+        );
+        return;
+      }
+
+      if (target === "cave-entrance") {
+        const result = enterPhase1Cave(phase1State);
+        applyPhase1Transition(
+          result.state,
+          result.message,
+          result.entered ? 50 : 0,
+          result.entered
+        );
+        return;
+      }
+
+      const result = observeShadowWall(phase1State);
+      const newlyObserved = result.observed && !phase1State.shadowWallObserved;
+      applyPhase1Transition(
+        result.state,
+        result.message,
+        newlyObserved ? 50 : 0,
+        newlyObserved
+      );
+    },
+    [applyPhase1Transition, phase1State]
+  );
 
   const handleShadowWallComplete = useCallback(
     (summary: { knowledge: number; insight: number; entropy: number }) => {
@@ -410,10 +450,12 @@ export default function Cockpit() {
         {showCaveScene && (
           <section aria-label="3D Cave World" style={{ marginTop: 16 }}>
             <div style={{ marginBottom: 8, fontSize: 12, color: "#6b7280" }}>
-              Drag to look around · scroll to zoom · animated Komodo territory
+              Click the world, then use WASD/arrows to move Trog · drag to orbit · scroll to zoom
             </div>
             <CaveSceneViewport
               worldState={caveState}
+              phase1State={phase1State}
+              onInteract={handleWorldInteract}
               style={{ height: 420, borderRadius: 8 }}
             />
           </section>
