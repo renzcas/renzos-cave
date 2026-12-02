@@ -1,6 +1,6 @@
 # Hall of Echoes Design
 
-**Status:** Fragment I is playable and saved; Fragments II and III remain design-only
+**Status:** Fragments I and II are playable and saved; Fragment III remains design-only
 **Route:** Resonance Chamber -> Hall of Echoes
 **Scope rule:** This is the only planned room after the Resonance Chamber. Do
 not start Hyperborea, Lemuria, Atlantis, Machine Depths, Volcano Lake, or other
@@ -50,6 +50,28 @@ patterns. The room has no combat, timer penalty, or consumable resource.
 The three fragments contribute to one quest and one final reward. Recording
 any fragment, completing the quest, or granting its XP must be idempotent.
 
+## Hall progress UI
+
+Show one `Echoes of the First Kingdom` entry in the Quest Journal after
+`first-chamber-relic` is complete. Keep it in progress until all three
+fragments are recorded; collecting Fragment I or II must not mark the quest
+complete.
+
+The entry contains:
+
+- A text count, such as **Echo Fragments recorded: 1/3**, and a labeled
+  progress bar.
+- A checklist with each fragment named and its state: **Observation —
+  Recorded**, **Memory — Available**, **Pattern — Locked**.
+- Lore only for fragments that have been recorded.
+- The final reward shown as **Locked — record all three fragments** until 3/3;
+  at 3/3 show Civilization Fragment II and the one-time 100 XP reward.
+
+The Quest Journal is the authoritative progress display and stays separate
+from the quest catalog. The Hall panel handles the current interaction and
+shows Observation and Memory feedback and lore without duplicating the
+aggregate progress count.
+
 ## Room interactions
 
 ### 1. Observation Echo - attend to the pulse
@@ -74,16 +96,26 @@ input window.
 
 ### 2. Memory Echo - repeat the sequence
 
-- Three clearly labeled stones show the sequence **Blue, Blue, Gold**.
-- The crystal demonstrates the sequence once, then the stones dim. The player
-  can replay it on demand before activating the stones in that order.
-- A wrong choice gives a short hint and resets only this attempt. The player
-  can retry indefinitely; no progress or resources are lost.
-- Success records the Memory Fragment and its journal line:
+- Unlock this interaction after Observation is recorded. Show three labeled
+  sequence marks: **Blue (wave icon), Blue (wave icon), Gold (star icon)**.
+- Present two response stones: **Blue Echo (wave icon)** and **Gold Echo (star
+  icon)**. The player selects Blue twice, then Gold. Labels and icons accompany
+  color everywhere.
+- Demonstrate the fixed sequence before each attempt. A **Replay sequence**
+  button is available whenever the player is not entering a sequence. There is
+  no timer or narrow input window.
+- Show attempt progress (`0/3`, `1/3`, `2/3`). A correct choice advances the
+  count with immediate feedback. The controls support Tab plus Enter/Space.
+  A wrong choice says **The echo fades. Try again.**, resets only the current
+  attempt to `0/3`, and leaves Fragment I untouched.
+- Success records only the Memory Fragment, updates Hall progress to `2/3`,
+  and shows its journal line:
   *The second kingdom recorded what the first forgot.*
+- The completed Memory interaction remains safe to revisit: it cannot add a
+  duplicate fragment, complete the quest, or award XP.
 
-Color is never the only cue: each stone also has a distinct icon and text
-label. The sequence is fixed, visible, and replayable.
+Color is never the only cue: each stone has a distinct icon and text label.
+The sequence is fixed, visible, and replayable.
 
 ### 3. Pattern Echo - match the glyph
 
@@ -177,23 +209,33 @@ Reuse the Cave checkpoint and quest systems. Do not add a separate save store.
 
 1. Complete the existing route through the Resonance Shard and enter the Hall
    of Echoes.
-2. Confirm the quest is available only after the First Echo quest is complete.
+2. Before the Resonance Shard is recovered, confirm the Hall entry and its
+   interactions are unavailable. Afterward, confirm the Quest Journal shows
+   Hall progress and the reward is still locked.
 3. Verify Fragment I's pulse counter and early-interaction hint; collect it
-   with `[E]`, reload, and confirm it remains collected while the other two
-   remain available.
-4. Enter a wrong Memory sequence, confirm it is retryable, replay the
-   demonstration, then enter Blue-Blue-Gold and confirm only the Memory
-   Fragment is recorded.
-5. Choose a wrong glyph, confirm no fragment is awarded, then select Open Ring
-   to extend the displayed alternating pattern.
-6. Confirm all three fragments complete one quest and record Civilization
-   Fragment II exactly once.
-7. Reload and confirm the three fragments, quest completion, journal lore, and
-   player position in the Hall are restored without duplicating XP or rewards.
+   with `[E]`. Confirm the Journal shows Observation recorded and progress 1/3.
+4. Reload and confirm Fragment I and its lore remain recorded, Fragments II
+   and III remain unrecorded, the player remains at the saved position, and XP
+   is unchanged.
+5. Replay the Memory demonstration. Confirm its sequence is Blue-Blue-Gold,
+   attempt progress updates after correct choices, and input is keyboard
+   accessible.
+6. Enter a wrong Memory sequence. Confirm only the attempt resets to 0/3, the
+   Observation Fragment remains recorded, and neither XP nor quest completion
+   changes.
+7. Replay the sequence and enter Blue-Blue-Gold. Confirm only Memory is
+   recorded, progress becomes 2/3, its lore appears, and the final reward
+   remains locked with no XP awarded.
+8. Reload and confirm Observation and Memory remain recorded exactly once,
+   Pattern remains available, player position is restored, and XP is
+   unchanged. Repeating the Memory interaction must not duplicate progress.
+9. When Fragment III is later implemented, extend the browser test to verify
+   that exactly the third fragment completes the quest and grants the final
+   reward once.
 
-## Definition of done
+## Remaining definition of done
 
-- All three interactions are reachable and have keyboard-accessible controls.
+- Implement Fragment III with a keyboard-accessible interaction.
 - Each fragment can be earned once, with unlimited non-punitive retries.
 - The quest and single reward complete only after all fragments are collected.
 - Progress, journal entry, quest completion, and player position survive

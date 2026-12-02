@@ -251,6 +251,17 @@ export default function Cockpit() {
     }
   }, [hallOfEchoes]);
 
+  const handleRecordMemory = useCallback(() => {
+    const result = recordHallOfEchoFragment(hallOfEchoes, "memory");
+    if (!result.newlyRecorded) return;
+
+    setHallOfEchoes(result.state);
+    setPhase1Message("Echo Fragment II recorded — 2/3 Echo Fragments.");
+    if (result.xpReward > 0) {
+      setXp((previous) => previous + result.xpReward);
+    }
+  }, [hallOfEchoes]);
+
   const applyPhase1Transition = useCallback((
     nextPhase1: Phase1State,
     message: string,
@@ -529,12 +540,15 @@ export default function Cockpit() {
         quests={quests}
         completedQuestIds={questProgress.completedQuestIds}
         notice={questProgress.notice}
+        hallOfEchoes={hallOfEchoes}
+        hallUnlocked={phase1State.firstChamberRelicRecovered}
       />
 
       <HallOfEchoes
         state={hallOfEchoes}
         unlocked={phase1State.firstChamberRelicRecovered}
         onRecordObservation={handleRecordObservation}
+        onRecordMemory={handleRecordMemory}
       />
 
       <section

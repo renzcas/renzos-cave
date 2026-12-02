@@ -3,11 +3,17 @@ import {
   getUnmetPrerequisites,
   type QuestDefinition,
 } from "../quests/questCatalog";
+import type {
+  HallOfEchoFragmentId,
+  HallOfEchoesState,
+} from "../cave/phase1Cave";
 
 interface QuestJournalProps {
   quests: readonly QuestDefinition[];
   completedQuestIds: readonly string[];
   notice: string | null;
+  hallOfEchoes: HallOfEchoesState;
+  hallUnlocked: boolean;
 }
 
 const STATUS_LABELS = {
@@ -21,10 +27,40 @@ export function QuestJournal({
   quests,
   completedQuestIds,
   notice,
+  hallOfEchoes,
+  hallUnlocked,
 }: QuestJournalProps) {
+  const hallFragmentRows: Array<{
+    id: HallOfEchoFragmentId;
+    title: string;
+    available: boolean;
+    lore: string;
+  }> = [
+    {
+      id: "observation",
+      title: "Observation Fragment",
+      available: true,
+      lore: "The first kingdom watched the stars.",
+    },
+    {
+      id: "memory",
+      title: "Memory Fragment",
+      available: hallOfEchoes.recordedFragments.includes("observation"),
+      lore: "The second kingdom recorded what the first forgot.",
+    },
+    {
+      id: "pattern",
+      title: "Pattern Fragment",
+      available: hallOfEchoes.recordedFragments.includes("memory"),
+      lore: "The third kingdom mistook memory for wisdom.",
+    },
+  ];
+  const hallRecordedCount = hallOfEchoes.recordedFragments.length;
+  const hallComplete = hallOfEchoes.civilizationFragmentII;
   const completedCount = quests.filter(
     (quest) => getQuestStatus(quest, completedQuestIds) === "completed"
-  ).length;
+  ).length + (hallUnlocked && hallComplete ? 1 : 0);
+  const questCount = quests.length + (hallUnlocked ? 1 : 0);
 
   return (
     <section
@@ -38,9 +74,8 @@ export function QuestJournal({
     >
       <h2 style={{ marginTop: 0, marginBottom: 8 }}>Quest Journal</h2>
       <p style={{ marginTop: 0 }}>
-        {completedCount} of {quests.length} quests complete. Rewards are relics
-        and learning milestones; existing gameplay actions remain the only XP
-        source.
+        {completedCount} of {questCount} quests complete. Rewards and lore are
+        recorded once when their milestones are reached.
       </p>
       {notice && (
         <p role="status" style={{ color: "#9b1c1c" }}>
@@ -100,6 +135,100 @@ export function QuestJournal({
             </li>
           );
         })}
+        {hallUnlocked && (
+          <li
+            data-testid="hall-of-echoes-quest"
+            data-quest-id="echoes-of-first-kingdom"
+            data-quest-status={
+              hallComplete
+                ? "completed"
+                : hallRecordedCount > 0
+                  ? "in-progress"
+                  : "available"
+            }
+            style={{
+              padding: 10,
+              border: "1px solid #99f6e4",
+              borderRadius: 6,
+              background: hallComplete ? "#f0fdf4" : "#f0fdfa",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <strong>Echoes of the First Kingdom</strong>
+              <span>
+                {hallComplete
+                  ? "Complete"
+                  : hallRecordedCount > 0
+                    ? "In progress"
+                    : "Available"}
+              </span>
+            </div>
+            <div style={{ marginTop: 5, fontSize: 13 }}>
+              <strong>Objective:</strong> Recover the Observation, Memory, and
+              Pattern Echo Fragments.
+            </div>
+            <div style={{ marginTop: 3, fontSize: 13 }}>
+              <strong>Learn:</strong> Observe, remember, and recognize patterns.
+            </div>
+            <div style={{ marginTop: 8, fontSize: 13 }}>
+              <strong>Progress:</strong> Echo Fragments recorded:{" "}
+              {hallRecordedCount}/3
+            </div>
+            <progress
+              aria-label="Echo Fragments progress"
+              max={3}
+              value={hallRecordedCount}
+              style={{ width: "100%", marginTop: 4 }}
+            />
+            <ul
+              aria-label="Echo Fragment checklist"
+              style={{ display: "grid", gap: 4, paddingLeft: 22 }}
+            >
+              {hallFragmentRows.map((fragment) => {
+                const recorded =
+                  hallOfEchoes.recordedFragments.includes(fragment.id);
+                const status = recorded
+                  ? "Recorded"
+                  : fragment.available
+                    ? "Available"
+                    : "Locked";
+                return (
+                  <li
+                    key={fragment.id}
+                    data-testid={`hall-fragment-${fragment.id}`}
+                    data-fragment-status={status.toLowerCase()}
+                  >
+                    {fragment.title} — {status}
+                    {recorded && (
+                      <div style={{ marginTop: 2, fontSize: 12 }}>
+                        <strong>Recorded lore:</strong> {fragment.lore}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <div style={{ marginTop: 8, fontSize: 13 }}>
+              <strong>Reward:</strong>{" "}
+              {hallComplete
+                ? "Civilization Fragment II and 100 XP"
+                : "Locked — record all three Echo Fragments"}
+            </div>
+            {hallComplete && (
+              <div style={{ marginTop: 8, fontSize: 13 }}>
+                <strong>Recorded lore:</strong> The kingdoms were separated by
+                ages, yet the patterns remained the same. The Cave remembers.
+              </div>
+            )}
+          </li>
+        )}
       </ol>
     </section>
   );

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("loads the 3D Cave and completes the playable quest slice", async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
   const requiredRequestFailures: string[] = [];
@@ -202,6 +202,10 @@ test("loads the 3D Cave and completes the playable quest slice", async ({
     .getByRole("region", { name: "Quest Journal" })
     .locator('[data-quest-id="first-chamber-relic"]');
   await expect(firstEchoQuest).toHaveAttribute("data-quest-status", "available");
+  await expect(page.getByTestId("hall-of-echoes-quest")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Enter Hall of Echoes" })
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Recover Resonance Shard" }).click();
   await expect(page.getByText("Stage: level-one-chamber")).toBeVisible();
   await expect(
@@ -239,11 +243,13 @@ test("loads the 3D Cave and completes the playable quest slice", async ({
     { timeout: 6_000 }
   );
   await page.keyboard.press("e");
-  await expect(hall.getByRole("status")).toHaveText(
-    "Echo Fragment I recorded — 1/3 Echo Fragments."
-  );
+  await expect(
+    hall.getByText("Echo Fragment I recorded — 1/3 Echo Fragments.", {
+      exact: true,
+    })
+  ).toBeVisible();
   await expect(hall.getByTestId("echo-fragment-lore")).toHaveText(
-    "The first kingdom watched the stars."
+    "Observation recorded: The first kingdom watched the stars."
   );
   await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
   await hall.getByRole("button", { name: "Leave Hall of Echoes" }).click();
@@ -256,6 +262,75 @@ test("loads the 3D Cave and completes the playable quest slice", async ({
   await expect(reloadedHallQuest).toContainText("Echo Fragments recorded: 1/3");
   await expect(reloadedHallQuest).toContainText(
     "Recorded lore: The first kingdom watched the stars."
+  );
+  await page.getByRole("button", { name: "Enter Hall of Echoes" }).click();
+  const memoryHall = page.getByRole("dialog", { name: "Hall of Echoes" });
+  const memoryDemo = memoryHall.getByTestId("memory-demo-status");
+  await expect(memoryDemo).toHaveText(
+    "Sequence demonstrated. Repeat it with the stones.",
+    { timeout: 8_000 }
+  );
+  const blueEcho = memoryHall.getByRole("button", {
+    name: "Blue Echo, wave icon",
+  });
+  const goldEcho = memoryHall.getByRole("button", {
+    name: "Gold Echo, star icon",
+  });
+  await blueEcho.click();
+  await expect(
+    memoryHall.getByTestId("memory-input-status")
+  ).toHaveText("Memory sequence: 1/3");
+  await goldEcho.click();
+  await expect(memoryHall.getByTestId("memory-feedback")).toHaveText(
+    "The echo fades. Try again."
+  );
+  await expect(
+    memoryHall.getByTestId("memory-input-status")
+  ).toHaveText("Memory sequence: 0/3");
+
+  await memoryHall.getByRole("button", { name: "Replay sequence" }).click();
+  await expect(memoryDemo).toHaveText(
+    "Sequence demonstrated. Repeat it with the stones.",
+    { timeout: 8_000 }
+  );
+  await blueEcho.focus();
+  await page.keyboard.press("Enter");
+  await blueEcho.click();
+  await goldEcho.click();
+  await expect(memoryHall.getByTestId("memory-feedback")).toHaveText(
+    "Echo Fragment II recorded — 2/3 Echo Fragments."
+  );
+  await expect(reloadedHallQuest).toHaveAttribute(
+    "data-quest-status",
+    "in-progress"
+  );
+  await expect(reloadedHallQuest).toContainText("Echo Fragments recorded: 2/3");
+  await expect(
+    reloadedHallQuest.getByTestId("hall-fragment-memory")
+  ).toHaveAttribute("data-fragment-status", "recorded");
+  await expect(
+    reloadedHallQuest.getByTestId("hall-fragment-pattern")
+  ).toHaveAttribute("data-fragment-status", "available");
+  await expect(reloadedHallQuest).toContainText(
+    "Recorded lore: The second kingdom recorded what the first forgot."
+  );
+  await expect(reloadedHallQuest).toContainText(
+    "Locked — record all three Echo Fragments"
+  );
+  await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
+  await memoryHall.getByRole("button", { name: "Leave Hall of Echoes" }).click();
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const persistedHallQuest = page.getByTestId("hall-of-echoes-quest");
+  await expect(persistedHallQuest).toContainText("Echo Fragments recorded: 2/3");
+  await expect(
+    persistedHallQuest.getByTestId("hall-fragment-memory")
+  ).toHaveAttribute("data-fragment-status", "recorded");
+  await expect(
+    persistedHallQuest.getByTestId("hall-fragment-pattern")
+  ).toHaveAttribute("data-fragment-status", "available");
+  await expect(persistedHallQuest).toContainText(
+    "Recorded lore: The second kingdom recorded what the first forgot."
   );
   await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
 

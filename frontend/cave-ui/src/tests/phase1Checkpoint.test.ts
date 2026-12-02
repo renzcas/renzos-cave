@@ -172,6 +172,48 @@ test("persists Fragment I across reload without awarding XP", () => {
   assert.equal(repeated.xpReward, 0);
 });
 
+test("persists Fragment II progress and its lore without awarding XP", () => {
+  const { storage } = createStorage();
+  const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;
+  const hallAfterObservation = recordHallOfEchoFragment(
+    createHallOfEchoesState(),
+    "observation"
+  ).state;
+  const hallOfEchoes = recordHallOfEchoFragment(
+    hallAfterObservation,
+    "memory"
+  ).state;
+  const checkpoint = {
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds: [
+      "golden-bough",
+      "shadow-wall",
+      "warm-waters",
+      "first-chamber-relic",
+    ],
+    playerPosition: { x: 7.6, z: -8.7 },
+    xp: 450,
+    hallOfEchoes,
+  };
+
+  assert.equal(savePhase1Checkpoint(storage, checkpoint, quests), null);
+  const restored = loadPhase1Checkpoint(storage, quests);
+  const repeated = recordHallOfEchoFragment(restored.hallOfEchoes, "memory");
+
+  assert.deepEqual(restored.hallOfEchoes.recordedFragments, [
+    "observation",
+    "memory",
+  ]);
+  assert.equal(restored.hallOfEchoes.civilizationFragmentII, false);
+  assert.equal(restored.hallOfEchoes.xpAwarded, false);
+  assert.equal(restored.xp, checkpoint.xp);
+  assert.equal(restored.playerPosition.x, checkpoint.playerPosition.x);
+  assert.equal(restored.playerPosition.z, checkpoint.playerPosition.z);
+  assert.equal(repeated.newlyRecorded, false);
+  assert.equal(repeated.xpReward, 0);
+});
+
 test("migrates a version 1 checkpoint to the version 3 state shape", () => {
   const { storage, values } = createStorage();
   const phase1State = createLevelOneState();
