@@ -1,3 +1,5 @@
 
 node_modules/
 **/node_modules/
+frontend/cave-ui/test-results/
+frontend/cave-ui/playwright-report/

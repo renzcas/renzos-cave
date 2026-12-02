@@ -1,0 +1,121 @@
+- id: golden-bough
+  title: The Golden Bough
+  region: Landfall
+  implementation: playable
+  objective: Claim the Golden Bough to open the Cave gate.
+  learning: Observation and the choice to begin.
+  reward: Threshold Sigil
+  prerequisites: []
+  completionEvent: golden-bough-claimed
+
+- id: shadow-wall
+  title: The Shadow Wall
+  region: Cave Entrance
+  implementation: playable
+  objective: Observe the Shadow Wall and grow the first TELE-TREE branch.
+  learning: Evidence, belief, and the difference between a thing and its reflection.
+  reward: Mirror of Belief
+  prerequisites:
+    - golden-bough
+  completionEvent: first-tele-tree-grown
+
+- id: warm-waters
+  title: The Warm Waters
+  region: Warm Waters
+  implementation: playable
+  objective: Choose a chamber from the Warm Waters Hub and chart its first route.
+  learning: Memory, orientation, and safe exploration.
+  reward: Memory Seed
+  prerequisites:
+    - shadow-wall
+  completionEvent: warm-waters-chamber-selected
+
+- id: forgotten-forest
+  title: The Forgotten Forest
+  region: Forgotten Forest
+  implementation: planned
+  objective: Map a path through the forest and connect its landmarks.
+  learning: Knowledge networks and navigation.
+  reward: TELE-TREE Branch
+  prerequisites:
+    - warm-waters
+
+- id: labyrinth-one
+  title: Labyrinth One
+  region: Hyperborea
+  implementation: planned
+  objective: Find the first relic by tracing motion through the labyrinth.
+  learning: Physics, motion, and measurement.
+  reward: Hyperborean Key
+  prerequisites:
+    - forgotten-forest
+
+- id: labyrinth-two
+  title: Labyrinth Two
+  region: Mirror Pool
+  implementation: planned
+  objective: Compare the reflected path with the path you actually traveled.
+  learning: Consciousness, perspective, and observation.
+  reward: Lemurian Rune
+  prerequisites:
+    - labyrinth-one
+
+- id: labyrinth-three
+  title: Labyrinth Three
+  region: Atlantis
+  implementation: planned
+  objective: Restore a dormant machine by arranging its logical components.
+  learning: Computing, systems, and debugging.
+  reward: Atlantean Crystal
+  prerequisites:
+    - labyrinth-two
+
+- id: machine-depths
+  title: Machine Depths
+  region: Machine Depths
+  implementation: planned
+  objective: Awaken the agent engine using its documented controls.
+  learning: AI, machine learning, and responsible experimentation.
+  reward: Transformer Relic
+  prerequisites:
+    - labyrinth-three
+
+- id: ledger-vault
+  title: The Ledger Vault
+  region: Ledger Vault
+  implementation: planned
+  objective: Reconcile a fictional ledger and explain how consensus was reached.
+  learning: Cryptography, integrity, and consensus using a simulated ledger.
+  reward: Ledger Crystal
+  prerequisites:
+    - machine-depths
+
+- id: firewall-fortress
+  title: The Firewall Fortress
+  region: Firewall Fortress
+  implementation: planned
+  objective: Protect the archive in a contained defensive security exercise.
+  learning: Threat modeling, detection, and defensive cybersecurity.
+  reward: Guardian Token
+  prerequisites:
+    - ledger-vault
+
+- id: volcano-lake
+  title: Volcano Lake
+  region: Volcano Lake
+  implementation: planned
+  objective: Reach the summit and interpret the civilization simulation.
+  learning: Ecology, resources, and civilization dynamics.
+  reward: World Map Fragment
+  prerequisites:
+    - firewall-fortress
+
+- id: alien-transport
+  title: The Alien Transport Chamber
+  region: Alien Transport Chamber
+  implementation: planned
+  objective: Complete the chamber's observation puzzle and record what the evidence supports.
+  learning: Quantum observation as a learning simulation, not a claim of real transport.
+  reward: SI Contact
+  prerequisites:
+    - volcano-lake

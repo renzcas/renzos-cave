@@ -1,4 +1,4 @@
-﻿import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { tracks } from "./course/tracks";
 import {
   CAVE_CHAMBERS,
@@ -13,6 +13,7 @@ import type { CaveChamberMeta, CaveWorldState } from "./cave/chamberState";
 import {
   type Phase1State,
   claimPhase1GoldenBough,
+  completeShadowWallChallenge,
   createPhase1State,
   enterPhase1Cave,
   growFirstTeleTree,
@@ -27,8 +28,28 @@ import {
 import { RenzoverseTelemetryPanel } from "./cave/RenzoverseTelemetryPanel";
 import { ShadowWallChamber } from "./game/chambers";
 import WarmWatersHub from "./components/WarmWatersHub";
+import { QuestJournal } from "./components/QuestJournal";
+import { AvatarComparison } from "./components/AvatarComparison";
+import { quests } from "./quests/questDefinitions";
+import { completeQuestForEvent } from "./quests/questCatalog";
+import {
+  getQuestProgressStorage,
+  loadQuestProgress,
+  saveQuestProgress,
+  type QuestProgressState,
+  type QuestProgressStorage,
+} from "./quests/questProgress";
 
 export default function Cockpit() {
+  const questStorageRef = useRef<QuestProgressStorage | null>(
+    getQuestProgressStorage()
+  );
+  const questProgressRef = useRef<QuestProgressState | null>(null);
+  const [questProgress, setQuestProgress] = useState<QuestProgressState>(() => {
+    const loaded = loadQuestProgress(questStorageRef.current, quests);
+    questProgressRef.current = loaded;
+    return loaded;
+  });
   const [xp, setXp] = useState(0);
   const [activeTrackId, setActiveTrackId] = useState(tracks[0]?.id ?? "operator_bootcamp");
   const [activeModuleIndex, setActiveModuleIndex] = useState(0);
@@ -41,6 +62,7 @@ export default function Cockpit() {
   const [showWarmWaters, setShowWarmWaters] = useState(true);
   const [showShadowWallSlice, setShowShadowWallSlice] = useState(true);
   const [showCaveScene, setShowCaveScene] = useState(true);
+  const [showAvatarComparison, setShowAvatarComparison] = useState(false);
 
   const visibleChambers = getVisibleChambers(caveState.chamberMode);
   const activeChamber: CaveChamberMeta | undefined =
@@ -57,11 +79,34 @@ export default function Cockpit() {
   const teleTreeLevel = phase1State.teleTreeBranches.length;
   const phase2Ready = isPhase2Unlocked(teleTreeLevel);
 
+  const handleQuestEvent = useCallback((event: string) => {
+    const current = questProgressRef.current;
+    if (!current) return;
+
+    const result = completeQuestForEvent(
+      quests,
+      current.completedQuestIds,
+      event
+    );
+    if (!result.newlyCompleted) return;
+
+    const next: QuestProgressState = {
+      completedQuestIds: result.completedIds,
+      notice: saveQuestProgress(
+        questStorageRef.current,
+        result.completedIds
+      ),
+    };
+    questProgressRef.current = next;
+    setQuestProgress(next);
+  }, []);
+
   const applyPhase1Transition = useCallback((
     nextPhase1: Phase1State,
     message: string,
     xpReward = 0,
-    didAdvance = true
+    didAdvance = true,
+    questEvent?: string
   ) => {
     setPhase1State(nextPhase1);
     setPhase1Message(message);
@@ -70,12 +115,22 @@ export default function Cockpit() {
       if (xpReward > 0) {
         setXp((prev) => prev + xpReward);
       }
+      if (questEvent) {
+        handleQuestEvent(questEvent);
+      }
     }
-  }, []);
+  }, [handleQuestEvent]);
 
   function handleClaimGoldenBough() {
     const next = claimPhase1GoldenBough(phase1State);
-    applyPhase1Transition(next, "Golden Bough claimed. The stone gate is unlocked.", 50, true);
+    const newlyClaimed = !phase1State.hasGoldenBough;
+    applyPhase1Transition(
+      next,
+      "Golden Bough claimed. The stone gate is unlocked.",
+      newlyClaimed ? 50 : 0,
+      newlyClaimed,
+      newlyClaimed ? "golden-bough-claimed" : undefined
+    );
   }
 
   function handleEnterCave() {
@@ -85,21 +140,12 @@ export default function Cockpit() {
 
   function handleObserveShadowWall() {
     const result = observeShadowWall(phase1State);
+    const newlyObserved = result.observed && !phase1State.shadowWallObserved;
     applyPhase1Transition(
       result.state,
       result.message,
-      result.observed ? 50 : 0,
-      result.observed
-    );
-  }
-
-  function handleGrowTeleTree() {
-    const result = growFirstTeleTree(phase1State);
-    applyPhase1Transition(
-      result.state,
-      result.message,
-      result.unlocked ? 100 : 0,
-      result.unlocked
+      newlyObserved ? 50 : 0,
+      newlyObserved
     );
   }
 
@@ -112,7 +158,8 @@ export default function Cockpit() {
           next,
           "Golden Bough claimed. The stone gate is unlocked.",
           50,
-          true
+          true,
+          "golden-bough-claimed"
         );
         return;
       }
@@ -128,13 +175,27 @@ export default function Cockpit() {
         return;
       }
 
-      const result = observeShadowWall(phase1State);
-      const newlyObserved = result.observed && !phase1State.shadowWallObserved;
+      if (target === "shadow-wall") {
+        const result = observeShadowWall(phase1State);
+        const newlyObserved = result.observed && !phase1State.shadowWallObserved;
+        applyPhase1Transition(
+          result.state,
+          result.message,
+          newlyObserved ? 50 : 0,
+          newlyObserved
+        );
+        return;
+      }
+
+      const result = growFirstTeleTree(phase1State);
+      const newlyGrown =
+        result.unlocked && phase1State.teleTreeBranches.length === 0;
       applyPhase1Transition(
         result.state,
         result.message,
-        newlyObserved ? 50 : 0,
-        newlyObserved
+        newlyGrown ? 100 : 0,
+        newlyGrown,
+        newlyGrown ? "first-tele-tree-grown" : undefined
       );
     },
     [applyPhase1Transition, phase1State]
@@ -142,26 +203,33 @@ export default function Cockpit() {
 
   const handleShadowWallComplete = useCallback(
     (summary: { knowledge: number; insight: number; entropy: number }) => {
-      setPhase1State((prev) => {
-        const afterObserve =
-          prev.step === "shadow-wall" ? observeShadowWall(prev).state : prev;
-        const grown = growFirstTeleTree(afterObserve);
-        const nextPhase1 = grown.unlocked ? grown.state : afterObserve;
+      const result = completeShadowWallChallenge(phase1State);
+      if (!result.completed) {
+        setPhase1Message(result.message);
+        return;
+      }
 
-        setCaveState((cavePrev) => syncPhase1ToChamberState(cavePrev, nextPhase1));
-        setPhase1Message(
-          `Shadow Wall solved (Knowledge +${summary.knowledge}, Entropy ${summary.entropy}). First TELE-TREE branch unlocked.`
-        );
-        return nextPhase1;
-      });
-
-      setXp((prev) => prev + 150);
+      setPhase1State(result.state);
+      setCaveState((previous) =>
+        syncPhase1ToChamberState(previous, result.state)
+      );
+      setPhase1Message(
+        `Shadow Wall solved (Knowledge +${summary.knowledge}, Entropy ${summary.entropy}). ${result.message}`
+      );
+      if (result.newlyCompleted) setXp((prev) => prev + 100);
     },
-    []
+    [phase1State]
   );
 
   function handleSelectChamber(chamber: CaveChamberMeta) {
     setCaveState((prev) => selectChamberState(prev, chamber));
+  }
+
+  function handleSelectWarmWatersChamber(chamberId: string) {
+    const chamber = CAVE_CHAMBERS.find((candidate) => candidate.id === chamberId);
+    if (!chamber) return;
+    setCaveState((prev) => selectChamberState(prev, chamber));
+    handleQuestEvent("warm-waters-chamber-selected");
   }
 
   function handleProbeChamber() {
@@ -249,9 +317,6 @@ export default function Cockpit() {
           <button type="button" onClick={handleObserveShadowWall}>
             Observe Shadow Wall
           </button>
-          <button type="button" onClick={handleGrowTeleTree}>
-            Grow TELE-TREE
-          </button>
         </div>
 
         <pre
@@ -269,6 +334,12 @@ export default function Cockpit() {
           {phase1Message}
         </pre>
       </section>
+
+      <QuestJournal
+        quests={quests}
+        completedQuestIds={questProgress.completedQuestIds}
+        notice={questProgress.notice}
+      />
 
       <section
         aria-label="Shadow Wall Vertical Slice"
@@ -303,9 +374,12 @@ export default function Cockpit() {
           </button>
         </div>
 
-        {showShadowWallSlice && (
-          <ShadowWallChamber onComplete={handleShadowWallComplete} />
-        )}
+        {showShadowWallSlice &&
+          (phase1State.enteredCave ? (
+            <ShadowWallChamber onComplete={handleShadowWallComplete} />
+          ) : (
+            <p>Enter the Cave to access Chamber 001.</p>
+          ))}
       </section>
 
       <section
@@ -387,12 +461,7 @@ export default function Cockpit() {
               title: c.title,
               character: c.character,
             }))}
-            onSelectChamberId={(chamberId) => {
-              const found = CAVE_CHAMBERS.find((c) => c.id === chamberId);
-              if (found) {
-                setCaveState((prev) => selectChamberState(prev, found));
-              }
-            }}
+            onSelectChamberId={handleSelectWarmWatersChamber}
           />
         )}
 
@@ -450,8 +519,24 @@ export default function Cockpit() {
 
         {showCaveScene && (
           <section aria-label="3D Cave World" style={{ marginTop: 16 }}>
-            <div style={{ marginBottom: 8, fontSize: 12, color: "#6b7280" }}>
-              Click the world, then use WASD/arrows to move Trog · drag to orbit · scroll to zoom
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+                marginBottom: 8,
+                fontSize: 12,
+                color: "#6b7280",
+              }}
+            >
+              <span>
+                Click the world, then use WASD/arrows to move Trog · drag to orbit · scroll to zoom
+              </span>
+              <button type="button" onClick={() => setShowAvatarComparison(true)}>
+                Compare Trog avatars
+              </button>
             </div>
             <RenzoverseTelemetryPanel />
             <CaveSceneViewport
@@ -495,6 +580,10 @@ export default function Cockpit() {
           );
         })}
       </div>
+
+      {showAvatarComparison && (
+        <AvatarComparison onClose={() => setShowAvatarComparison(false)} />
+      )}
 
       <div style={{ marginTop: 16, display: "flex", gap: 8 }}>
         <button type="button" onClick={() => setXp((prev) => prev + 75)}>

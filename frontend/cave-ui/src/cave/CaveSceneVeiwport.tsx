@@ -6,7 +6,8 @@ import { CaveWorldScene } from "./WorldScene";
 export type WorldInteractTarget =
   | "golden-bough"
   | "cave-entrance"
-  | "shadow-wall";
+  | "shadow-wall"
+  | "tele-tree";
 
 interface CaveSceneViewportProps {
   worldState?: CaveWorldState;

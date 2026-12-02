@@ -71,6 +71,7 @@ export class CaveWorldScene {
       hasGoldenBough: false,
       enteredCave: false,
       shadowWallObserved: false,
+      shadowWallChallengeCompleted: false,
       teleTreeBranches: [],
     }
   ) {
@@ -153,6 +154,7 @@ export class CaveWorldScene {
       goldenBough: new THREE.Vector3(2.4, FLOOR_Y + 1.05, 6.8),
       caveEntrance: new THREE.Vector3(0, FLOOR_Y, 2.4),
       shadowWall: new THREE.Vector3(0, FLOOR_Y, -9.5),
+      teleTree: new THREE.Vector3(-3.2, FLOOR_Y, -7.3),
     };
 
     this.komodoTerritory = createKomodoTerritory(18);
@@ -320,7 +322,7 @@ export class CaveWorldScene {
 
     this.teleTree = new THREE.Group();
     this.teleTree.name = "FirstTeleTree";
-    this.teleTree.position.set(-3.2, FLOOR_Y, -7.3);
+    this.teleTree.position.copy(this.routePoints.teleTree);
     const trunkMaterial = new THREE.MeshStandardMaterial({
       color: 0x8b5e3c,
       roughness: 0.82,
@@ -366,6 +368,31 @@ export class CaveWorldScene {
     this.teleTreeGrowth = 0;
     this.teleTreeGrowthTarget = this.phase1State.teleTreeBranches.length > 0 ? 1 : 0;
     this.scene.add(this.teleTree);
+
+    this.teleTreeSeed = new THREE.Group();
+    this.teleTreeSeed.name = "TeleTreeSeed";
+    this.teleTreeSeed.position.copy(this.routePoints.teleTree);
+    this.teleTreeSeed.position.y += 0.45;
+    const seed = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.22, 1),
+      new THREE.MeshStandardMaterial({
+        color: 0x67e8b5,
+        emissive: 0x1b8c68,
+        emissiveIntensity: 1.1,
+        flatShading: true,
+      })
+    );
+    seed.castShadow = true;
+    this.teleTreeSeed.add(seed);
+    const seedRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.035, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0x67e8b5, transparent: true, opacity: 0.85 })
+    );
+    seedRing.rotation.x = Math.PI / 2;
+    seedRing.position.y = -0.34;
+    this.teleTreeSeed.add(seedRing);
+    this.teleTreeSeed.visible = false;
+    this.scene.add(this.teleTreeSeed);
   }
 
   _focusCanvas = () => {
@@ -424,6 +451,9 @@ export class CaveWorldScene {
     this.phase1State = state;
     this.gateOpenTarget = state.hasGoldenBough ? 1 : 0;
     this.teleTreeGrowthTarget = state.teleTreeBranches.length > 0 ? 1 : 0;
+    this.teleTreeSeed.visible =
+      state.shadowWallChallengeCompleted &&
+      state.teleTreeBranches.length === 0;
     this._updateInteractionPrompt();
   }
 
@@ -451,6 +481,14 @@ export class CaveWorldScene {
           ? "Press E to observe the Shadow Wall"
           : "Enter the Cave before observing the Shadow Wall",
       },
+      {
+        target: "tele-tree",
+        point: this.routePoints.teleTree,
+        available:
+          this.phase1State.shadowWallChallengeCompleted &&
+          this.phase1State.teleTreeBranches.length === 0,
+        prompt: "Press E to awaken the TELE-TREE seed",
+      },
     ];
 
     return interactions
@@ -473,10 +511,13 @@ export class CaveWorldScene {
     const nearby = this._getNearbyInteraction();
     let prompt = nearby?.prompt;
     if (!prompt && this.phase1State.shadowWallObserved) {
-      prompt =
-        this.phase1State.teleTreeBranches.length > 0
-          ? "The first TELE-TREE branch has grown"
-          : "Shadow observed · finish the Shadow Wall challenge to grow the TELE-TREE";
+      if (this.phase1State.teleTreeBranches.length > 0) {
+        prompt = "The TELE-TREE is awake · its first branch records Shadows vs. Reality";
+      } else if (this.phase1State.shadowWallChallengeCompleted) {
+        prompt = "The TELE-TREE seed is glowing · approach it and press E";
+      } else {
+        prompt = "Shadow observed · solve the Shadow Wall challenge to reveal the TELE-TREE seed";
+      }
     }
     prompt ??=
       "Click the world to control Trog · WASD/arrows move · E interacts nearby";
@@ -632,6 +673,13 @@ export class CaveWorldScene {
       (this.teleTreeGrowthTarget - this.teleTreeGrowth) * treeStep;
     this.teleTree.scale.setScalar(this.teleTreeGrowth);
     this.teleTree.rotation.y = Math.sin(elapsed * 0.5) * 0.06;
+    this.teleTreeSeed.visible =
+      this.phase1State.shadowWallChallengeCompleted &&
+      this.phase1State.teleTreeBranches.length === 0;
+    if (this.teleTreeSeed.visible) {
+      this.teleTreeSeed.rotation.y = elapsed * 0.7;
+      this.teleTreeSeed.scale.setScalar(0.94 + Math.sin(elapsed * 2.2) * 0.08);
+    }
 
     this.wallShadow.position.x = Math.sin(elapsed * 0.42) * 2.1;
     this.wallShadow.material.opacity = this.phase1State.shadowWallObserved

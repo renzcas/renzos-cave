@@ -20,6 +20,7 @@ export interface Phase1State {
   caveUnlocked: boolean;
   enteredCave: boolean;
   shadowWallObserved: boolean;
+  shadowWallChallengeCompleted: boolean;
   teleTreeBranches: TeleTreeBranch[];
 }
 
@@ -31,6 +32,7 @@ export function createPhase1State(): Phase1State {
     caveUnlocked: false,
     enteredCave: false,
     shadowWallObserved: false,
+    shadowWallChallengeCompleted: false,
     teleTreeBranches: [],
   };
 }
@@ -92,6 +94,44 @@ export function observeShadowWall(state: Phase1State): {
   };
 }
 
+export function completeShadowWallChallenge(state: Phase1State): {
+  state: Phase1State;
+  completed: boolean;
+  newlyCompleted: boolean;
+  message: string;
+} {
+  const observation = state.shadowWallObserved
+    ? { state, observed: true, message: "" }
+    : observeShadowWall(state);
+  if (!observation.observed) {
+    return {
+      state: observation.state,
+      completed: false,
+      newlyCompleted: false,
+      message: observation.message,
+    };
+  }
+
+  if (state.shadowWallChallengeCompleted) {
+    return {
+      state: observation.state,
+      completed: true,
+      newlyCompleted: false,
+      message: "The Shadow Wall challenge is already complete.",
+    };
+  }
+
+  return {
+    state: {
+      ...observation.state,
+      shadowWallChallengeCompleted: true,
+    },
+    completed: true,
+    newlyCompleted: true,
+    message: "Approach the glowing TELE-TREE seed and press E to grow its first branch.",
+  };
+}
+
 export function growFirstTeleTree(
   state: Phase1State,
   relic = "Mirror of Belief"
@@ -113,6 +153,14 @@ export function growFirstTeleTree(
       state,
       unlocked: false,
       message: "Observe the Shadow Wall first so beliefs can be examined.",
+    };
+  }
+
+  if (!state.shadowWallChallengeCompleted) {
+    return {
+      state,
+      unlocked: false,
+      message: "Complete the Shadow Wall challenge before growing the TELE-TREE.",
     };
   }
 

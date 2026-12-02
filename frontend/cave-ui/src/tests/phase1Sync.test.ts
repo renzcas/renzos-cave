@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { initialCaveState } from "../cave/chamberState.ts";
 import {
   claimPhase1GoldenBough,
+  completeShadowWallChallenge,
   createPhase1State,
   enterPhase1Cave,
   growFirstTeleTree,
@@ -46,7 +47,12 @@ describe("Phase 1 Sync & Steps", () => {
     assert.equal(observed.observed, true);
     assert.equal(observed.state.shadowWallObserved, true);
 
-    const grown = growFirstTeleTree(observed.state);
+    const beforeChallenge = growFirstTeleTree(observed.state);
+    assert.equal(beforeChallenge.unlocked, false);
+
+    const challenged = completeShadowWallChallenge(observed.state);
+    assert.equal(challenged.completed, true);
+    const grown = growFirstTeleTree(challenged.state);
     assert.equal(grown.unlocked, true);
     assert.equal(grown.state.teleTreeBranches.length, 1);
   });
@@ -59,7 +65,8 @@ describe("Phase 1 Sync & Steps", () => {
 
     const entered = enterPhase1Cave(bough).state;
     const observed = observeShadowWall(entered).state;
-    const grown = growFirstTeleTree(observed).state;
+    const challenged = completeShadowWallChallenge(observed).state;
+    const grown = growFirstTeleTree(challenged).state;
     const syncedGrown = syncPhase1ToChamberState(syncedBough, grown);
     assert.equal(syncedGrown.goldenBoughClaimed, true);
     assert.ok(syncedGrown.ecology >= 40);

@@ -10,7 +10,11 @@ export class CaveWorldScene {
   applyState(state: CaveWorldState): Promise<void> | void;
   setPhase1State(state: Phase1State): void;
   setOnInteract(
-    callback: ((target: "golden-bough" | "cave-entrance" | "shadow-wall") => void) | undefined
+    callback:
+      | ((
+          target: "golden-bough" | "cave-entrance" | "shadow-wall" | "tele-tree"
+        ) => void)
+      | undefined
   ): void;
   setOnPromptChange(callback: ((prompt: string) => void) | undefined): void;
   dispose(): void;
