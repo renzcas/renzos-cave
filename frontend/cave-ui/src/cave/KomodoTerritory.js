@@ -67,17 +67,23 @@ export function createKomodoTerritory(radius = 18) {
     group.add(cone);
   }
 
+  const collisionCircles = [];
   for (let i = 0; i < 14; i++) {
-    const angle = (i / 14) * Math.PI * 2 + 0.2;
+    const angle = (i / 14) * Math.PI * 2 + (i === 3 ? 0.85 : 0.2);
     const distance = 4.5 + ((i * 5) % 9);
+    const radius = 0.9 + (i % 4) * 0.45;
     const boulder = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.9 + (i % 4) * 0.45, 0),
+      new THREE.DodecahedronGeometry(radius, 0),
       floorMat
     );
-    boulder.position.set(Math.cos(angle) * distance, -3.5, Math.sin(angle) * distance);
+    const x = Math.cos(angle) * distance;
+    const z = Math.sin(angle) * distance;
+    boulder.position.set(x, -3.5, z);
     boulder.rotation.set(i * 0.4, i * 0.7, 0);
     group.add(boulder);
+    collisionCircles.push({ x, z, radius: radius * 0.78 });
   }
+  group.userData.collisionCircles = collisionCircles;
 
   const dragon = new THREE.Group();
   dragon.name = "KomodoDragon";

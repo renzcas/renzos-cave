@@ -1,10 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { tracks } from "./course/tracks";
 import {
   CAVE_CHAMBERS,
   applyEngineSnapshot,
   getVisibleChambers,
-  initialCaveState,
   selectChamberState,
   setChamberModeState,
   stepChamberMetrics,
@@ -14,12 +13,20 @@ import {
   type Phase1State,
   claimPhase1GoldenBough,
   completeShadowWallChallenge,
-  createPhase1State,
+  enterLevelOneEntrance,
   enterPhase1Cave,
   growFirstTeleTree,
   isPhase2Unlocked,
   observeShadowWall,
+  recoverFirstChamberRelic,
+  readAncientTablet,
 } from "./cave/phase1Cave";
+import {
+  loadPhase1Checkpoint,
+  savePhase1Checkpoint,
+  type Phase1CheckpointSnapshot,
+  type PlayerPosition,
+} from "./cave/phase1Checkpoint";
 import { syncPhase1ToChamberState } from "./cave/phase1Sync";
 import {
   CaveSceneViewport,
@@ -34,35 +41,156 @@ import { quests } from "./quests/questDefinitions";
 import { completeQuestForEvent } from "./quests/questCatalog";
 import {
   getQuestProgressStorage,
-  loadQuestProgress,
   saveQuestProgress,
   type QuestProgressState,
   type QuestProgressStorage,
 } from "./quests/questProgress";
 
+const ANCIENT_TABLET_INSCRIPTION =
+  "Before Atlantis came another kingdom. Before Lemuria came another memory. Before Hyperborea came another dream. The Cave remembers what the world forgets.";
+
+function getCheckpointMessage(state: Phase1State): string {
+  if (state.firstChamberRelicRecovered) {
+    return "Checkpoint restored. The Resonance Shard and first chamber discovery are recorded.";
+  }
+  if (state.enteredLevelOne) {
+    return "Checkpoint restored in the Level 1 Resonance Chamber. Find the glowing shard.";
+  }
+  if (state.ancientTabletRead) {
+    return "Checkpoint restored. The First Civilization Fragment is recorded in your Quest Journal.";
+  }
+  if (state.teleTreeBranches.length > 0) {
+    return "Checkpoint restored. The TELE-TREE is awake; continue into Warm Waters.";
+  }
+  if (state.shadowWallChallengeCompleted) {
+    return "Checkpoint restored. The TELE-TREE seed is ready to awaken.";
+  }
+  if (state.shadowWallObserved) {
+    return "Checkpoint restored at the Shadow Wall.";
+  }
+  if (state.enteredCave) {
+    return "Checkpoint restored inside the Cave.";
+  }
+  if (state.hasGoldenBough) {
+    return "Checkpoint restored. The Golden Bough is claimed; enter the Cave.";
+  }
+  return "Landfall made. Claim the Golden Bough to unlock the Cave gate.";
+}
+
 export default function Cockpit() {
   const questStorageRef = useRef<QuestProgressStorage | null>(
     getQuestProgressStorage()
   );
+  const [restoredCheckpoint] = useState(() =>
+    loadPhase1Checkpoint(questStorageRef.current, quests)
+  );
   const questProgressRef = useRef<QuestProgressState | null>(null);
   const [questProgress, setQuestProgress] = useState<QuestProgressState>(() => {
-    const loaded = loadQuestProgress(questStorageRef.current, quests);
+    const loaded = {
+      completedQuestIds: restoredCheckpoint.completedQuestIds,
+      notice: restoredCheckpoint.notice,
+    };
     questProgressRef.current = loaded;
     return loaded;
   });
-  const [xp, setXp] = useState(0);
+  const [xp, setXp] = useState(restoredCheckpoint.xp);
   const [activeTrackId, setActiveTrackId] = useState(tracks[0]?.id ?? "operator_bootcamp");
   const [activeModuleIndex, setActiveModuleIndex] = useState(0);
   const [completed, setCompleted] = useState<string[]>([]);
-  const [caveState, setCaveState] = useState<CaveWorldState>(initialCaveState);
-  const [phase1State, setPhase1State] = useState<Phase1State>(createPhase1State);
-  const [phase1Message, setPhase1Message] = useState<string>(
-    "Landfall made. Claim the Golden Bough to unlock the Cave gate."
+  const [caveState, setCaveState] = useState<CaveWorldState>(
+    restoredCheckpoint.caveState
   );
+  const [phase1State, setPhase1State] = useState<Phase1State>(
+    restoredCheckpoint.phase1State
+  );
+  const [phase1Message, setPhase1Message] = useState<string>(() =>
+    getCheckpointMessage(restoredCheckpoint.phase1State)
+  );
+  const [playerPosition, setPlayerPosition] = useState<PlayerPosition>(
+    restoredCheckpoint.playerPosition
+  );
+  const playerPositionRef = useRef(restoredCheckpoint.playerPosition);
+  const lastPlayerPositionUpdateRef = useRef(0);
   const [showWarmWaters, setShowWarmWaters] = useState(true);
   const [showShadowWallSlice, setShowShadowWallSlice] = useState(true);
   const [showCaveScene, setShowCaveScene] = useState(true);
   const [showAvatarComparison, setShowAvatarComparison] = useState(false);
+  const [showAncientTablet, setShowAncientTablet] = useState(false);
+
+  const checkpointRef = useRef<Phase1CheckpointSnapshot>({
+    phase1State: restoredCheckpoint.phase1State,
+    caveState: restoredCheckpoint.caveState,
+    completedQuestIds: restoredCheckpoint.completedQuestIds,
+    playerPosition: restoredCheckpoint.playerPosition,
+    xp: restoredCheckpoint.xp,
+  });
+  checkpointRef.current = {
+    phase1State,
+    caveState,
+    completedQuestIds: questProgress.completedQuestIds,
+    playerPosition,
+    xp,
+  };
+
+  const handlePlayerPositionChange = useCallback((position: PlayerPosition) => {
+    playerPositionRef.current = position;
+    const now = Date.now();
+    if (now - lastPlayerPositionUpdateRef.current >= 1000) {
+      lastPlayerPositionUpdateRef.current = now;
+      setPlayerPosition(position);
+    }
+  }, []);
+
+  useEffect(() => {
+    const saveLatestPosition = () => {
+      const notice = savePhase1Checkpoint(
+        questStorageRef.current,
+        {
+          ...checkpointRef.current,
+          playerPosition: playerPositionRef.current,
+        },
+        quests
+      );
+      if (notice) {
+        setQuestProgress((previous) => {
+          if (previous.notice === notice) return previous;
+          const next = { ...previous, notice };
+          questProgressRef.current = next;
+          return next;
+        });
+      }
+    };
+    window.addEventListener("pagehide", saveLatestPosition);
+    return () => window.removeEventListener("pagehide", saveLatestPosition);
+  }, []);
+
+  useEffect(() => {
+    const notice = savePhase1Checkpoint(
+      questStorageRef.current,
+      {
+        phase1State,
+        caveState,
+        completedQuestIds: questProgress.completedQuestIds,
+        playerPosition,
+        xp,
+      },
+      quests
+    );
+    if (notice) {
+      setQuestProgress((previous) => {
+        if (previous.notice === notice) return previous;
+        const next = { ...previous, notice };
+        questProgressRef.current = next;
+        return next;
+      });
+    }
+  }, [
+    phase1State,
+    caveState,
+    questProgress.completedQuestIds,
+    playerPosition,
+    xp,
+  ]);
 
   const visibleChambers = getVisibleChambers(caveState.chamberMode);
   const activeChamber: CaveChamberMeta | undefined =
@@ -187,15 +315,56 @@ export default function Cockpit() {
         return;
       }
 
-      const result = growFirstTeleTree(phase1State);
-      const newlyGrown =
-        result.unlocked && phase1State.teleTreeBranches.length === 0;
+      if (target === "tele-tree") {
+        const result = growFirstTeleTree(phase1State);
+        const newlyGrown =
+          result.unlocked && phase1State.teleTreeBranches.length === 0;
+        applyPhase1Transition(
+          result.state,
+          result.message,
+          newlyGrown ? 100 : 0,
+          newlyGrown,
+          newlyGrown ? "first-tele-tree-grown" : undefined
+        );
+        return;
+      }
+
+      if (target === "level-one-entrance") {
+        const result = enterLevelOneEntrance(phase1State);
+        applyPhase1Transition(
+          result.state,
+          result.message,
+          0,
+          result.entered
+        );
+        return;
+      }
+
+      if (target === "first-chamber-relic") {
+        const result = recoverFirstChamberRelic(phase1State);
+        applyPhase1Transition(
+          result.state,
+          result.message,
+          result.recovered ? 100 : 0,
+          result.recovered,
+          result.recovered ? "first-chamber-relic-recovered" : undefined
+        );
+        return;
+      }
+
+      const result = readAncientTablet(phase1State);
+      if (!result.read) {
+        setPhase1Message(result.message);
+        return;
+      }
+
+      setShowAncientTablet(true);
       applyPhase1Transition(
         result.state,
         result.message,
-        newlyGrown ? 100 : 0,
-        newlyGrown,
-        newlyGrown ? "first-tele-tree-grown" : undefined
+        0,
+        result.newlyRead,
+        result.newlyRead ? "ancient-tablet-read" : undefined
       );
     },
     [applyPhase1Transition, phase1State]
@@ -229,7 +398,6 @@ export default function Cockpit() {
     const chamber = CAVE_CHAMBERS.find((candidate) => candidate.id === chamberId);
     if (!chamber) return;
     setCaveState((prev) => selectChamberState(prev, chamber));
-    handleQuestEvent("warm-waters-chamber-selected");
   }
 
   function handleProbeChamber() {
@@ -532,17 +700,54 @@ export default function Cockpit() {
               }}
             >
               <span>
-                Click the world, then use WASD/arrows to move Trog · drag to orbit · scroll to zoom
+                Click the world, then use WASD/arrows to move the explorer · drag to orbit · scroll to zoom
               </span>
               <button type="button" onClick={() => setShowAvatarComparison(true)}>
                 Compare Trog avatars
               </button>
+              {phase1State.teleTreeBranches.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleWorldInteract("ancient-tablet")}
+                >
+                  Read Ancient Tablet
+                </button>
+              )}
+              {phase1State.shadowWallChallengeCompleted &&
+                phase1State.teleTreeBranches.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleWorldInteract("tele-tree")}
+                  >
+                    Awaken TELE-TREE
+                  </button>
+                )}
+              {phase1State.ancientTabletRead &&
+                !phase1State.enteredLevelOne && (
+                  <button
+                    type="button"
+                    onClick={() => handleWorldInteract("level-one-entrance")}
+                  >
+                    Enter Level 1 Entrance
+                  </button>
+                )}
+              {phase1State.enteredLevelOne &&
+                !phase1State.firstChamberRelicRecovered && (
+                  <button
+                    type="button"
+                    onClick={() => handleWorldInteract("first-chamber-relic")}
+                  >
+                    Recover Resonance Shard
+                  </button>
+                )}
             </div>
             <RenzoverseTelemetryPanel />
             <CaveSceneViewport
               worldState={caveState}
               phase1State={phase1State}
+              initialPlayerPosition={playerPosition}
               onInteract={handleWorldInteract}
+              onPlayerPositionChange={handlePlayerPositionChange}
               style={{ height: 420, borderRadius: 8 }}
             />
           </section>
@@ -583,6 +788,49 @@ export default function Cockpit() {
 
       {showAvatarComparison && (
         <AvatarComparison onClose={() => setShowAvatarComparison(false)} />
+      )}
+
+      {showAncientTablet && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ancient Tablet"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10,
+            display: "grid",
+            placeItems: "center",
+            padding: 20,
+            background: "rgba(9, 11, 18, 0.78)",
+          }}
+        >
+          <section
+            style={{
+              width: "min(560px, 100%)",
+              padding: 24,
+              border: "1px solid #67e8d0",
+              borderRadius: 12,
+              background: "#14201f",
+              color: "#f8fafc",
+            }}
+          >
+            <h2 style={{ marginTop: 0 }}>Ancient Tablet</h2>
+            <blockquote style={{ margin: "16px 0", lineHeight: 1.7 }}>
+              {ANCIENT_TABLET_INSCRIPTION}
+            </blockquote>
+            <p>
+              The First Civilization Fragment is recorded in your Quest Journal.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowAncientTablet(false)}
+              autoFocus
+            >
+              Close Ancient Tablet
+            </button>
+          </section>
+        </div>
       )}
 
       <div style={{ marginTop: 16, display: "flex", gap: 8 }}>

@@ -39,7 +39,7 @@ const statusLabel = (status: ModelStatus): string => {
 
 function createTrogPlaceholder(): THREE.Group {
   const trog = new THREE.Group();
-  trog.name = "Current Trog Placeholder";
+  trog.name = "Primitive Trog fallback";
 
   const body = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.34, 0.82, 4, 8),
@@ -309,7 +309,8 @@ export function AvatarComparison({ onClose }: { onClose: () => void }) {
               Compare Trog avatars
             </h2>
             <div style={{ marginTop: 4, color: "#cbd5e1", fontSize: 13 }}>
-              Side-by-side preview only; the playable avatar is unchanged.
+              Emberblade is the temporary in-world avatar; the primitive Trog
+              remains the fallback.
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close avatar comparison">
@@ -326,9 +327,9 @@ export function AvatarComparison({ onClose }: { onClose: () => void }) {
           }}
         >
           <div>
-            <strong>Current Trog</strong>
+            <strong>Primitive Trog fallback</strong>
             <div style={{ color: "#cbd5e1", fontSize: 12 }}>
-              Procedural placeholder · no rig or animation
+              Procedural placeholder · used if Emberblade fails to load
             </div>
           </div>
           {avatarModels.map((candidate) => (

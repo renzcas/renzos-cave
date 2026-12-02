@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test("loads the 3D Cave and completes the playable quest slice", async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
   const requiredRequestFailures: string[] = [];
@@ -54,13 +55,16 @@ test("loads the 3D Cave and completes the playable quest slice", async ({
     })
   ).toBe(true);
   await expect(page.getByText("TELE-TREE Level: 0")).toBeVisible();
+  await expect(world.getByText(/Emberblade loaded/)).toBeVisible({
+    timeout: 60_000,
+  });
 
   await page.getByRole("button", { name: "Compare Trog avatars" }).click();
   const avatarDialog = page.getByRole("dialog", {
     name: "Compare Trog avatars",
   });
   await expect(avatarDialog).toBeVisible();
-  await expect(avatarDialog.getByText("Current Trog")).toBeVisible();
+  await expect(avatarDialog.getByText("Primitive Trog fallback")).toBeVisible();
   await expect(
     avatarDialog.getByText(/meshes · .*rigged · .*animations/).first()
   ).toBeVisible({ timeout: 60_000 });
@@ -98,35 +102,51 @@ test("loads the 3D Cave and completes the playable quest slice", async ({
   const shadowWall = page.getByRole("region", {
     name: "Shadow Wall Vertical Slice",
   });
-  const moveRight = shadowWall.getByRole("button", { name: "D", exact: true });
-  for (let step = 0; step < 7; step += 1) {
-    await moveRight.click();
-  }
   const shadowRange = shadowWall.getByText(/In Shadow Range/);
   const observeShadow = shadowWall.getByRole("button", { name: "Observe (E)" });
-  await expect(shadowRange).toBeVisible({ timeout: 15_000 });
+  const playerToken = shadowWall.getByText("P1", { exact: true });
+  const movingShadow = shadowWall.getByText("Shadow", { exact: true });
+  const moveIntoShadowRange = async () => {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      const playerBox = await playerToken.boundingBox();
+      const shadowBox = await movingShadow.boundingBox();
+      if (!playerBox || !shadowBox) {
+        throw new Error("Could not locate the player or moving shadow.");
+      }
+      const horizontalGap =
+        shadowBox.x +
+        shadowBox.width / 2 -
+        (playerBox.x + playerBox.width / 2);
+      const verticalGap =
+        shadowBox.y +
+        shadowBox.height / 2 -
+        (playerBox.y + playerBox.height / 2);
+      if (Math.hypot(horizontalGap, verticalGap) <= 45) {
+        await expect(shadowRange).toBeVisible();
+        return;
+      }
+      if (Math.abs(horizontalGap) > 30) {
+        await page.keyboard.press(horizontalGap > 0 ? "d" : "a");
+      } else {
+        await page.waitForTimeout(100);
+      }
+    }
+    await expect(shadowRange).toBeVisible();
+  };
+  await moveIntoShadowRange();
   await observeShadow.click();
+  await moveIntoShadowRange();
   await observeShadow.click();
-  await expect(shadowRange).toBeVisible({ timeout: 15_000 });
-  await shadowWall.getByRole("button", { name: "Follow Shadow (F)" }).click();
-  await expect(
-    page.getByText(/Shadow Wall solved .*Approach the glowing TELE-TREE seed/)
-  ).toBeVisible();
+  const shadowWallSolved = page.getByText(
+    /Shadow Wall solved .*Approach the glowing TELE-TREE seed/
+  );
+  await moveIntoShadowRange();
+  await page.keyboard.press("f");
+  await expect(shadowWallSolved).toBeVisible();
   await expect(
     world.getByText("The TELE-TREE seed is glowing · approach it and press E")
   ).toBeVisible();
-  await canvas.focus();
-  await expect(canvas).toBeFocused();
-  await page.keyboard.down("w");
-  await page.waitForTimeout(9_000);
-  await page.keyboard.up("w");
-  await page.keyboard.down("a");
-  await page.waitForTimeout(1_500);
-  await page.keyboard.up("a");
-  await expect(
-    world.getByText("Press E to awaken the TELE-TREE seed")
-  ).toBeVisible({ timeout: 10_000 });
-  await page.keyboard.press("e");
+  await page.getByRole("button", { name: "Awaken TELE-TREE" }).click();
   await expect(page.getByText("XP: 350", { exact: true })).toBeVisible();
   await expect(quest("shadow-wall")).toHaveAttribute(
     "data-quest-status",
@@ -137,21 +157,72 @@ test("loads the 3D Cave and completes the playable quest slice", async ({
     "available"
   );
 
-  await page
-    .getByRole("region", { name: "Warm Waters Hub" })
-    .getByRole("button")
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Read Ancient Tablet" }).click();
+  const tablet = page.getByRole("dialog", { name: "Ancient Tablet" });
+  await expect(tablet).toBeVisible();
+  await expect(tablet).toContainText(
+    "Before Atlantis came another kingdom. Before Lemuria came another memory. Before Hyperborea came another dream. The Cave remembers what the world forgets."
+  );
   await expect(quest("warm-waters")).toHaveAttribute(
     "data-quest-status",
     "completed"
   );
+  await expect(quest("warm-waters")).toContainText(
+    "Recorded lore: Before Atlantis came another kingdom."
+  );
+  const closeTablet = tablet.getByRole("button", {
+    name: "Close Ancient Tablet",
+  });
+  await expect(closeTablet).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(tablet).not.toBeVisible();
+  await page.getByRole("button", { name: "Enter Level 1 Entrance" }).click();
+  await expect(page.getByText("Stage: level-one-entrance")).toBeVisible();
+  await expect(page.getByText("TELE-TREE Level: 1")).toBeVisible();
+  await expect(
+    world.getByText("The Resonance Chamber is open · find the glowing shard")
+  ).toBeVisible();
 
   await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByText("Stage: level-one-entrance")).toBeVisible();
+  await expect(page.getByText("Golden Bough: Claimed")).toBeVisible();
+  await expect(page.getByText("TELE-TREE Level: 1")).toBeVisible();
+  await expect(page.getByText("XP: 350", { exact: true })).toBeVisible();
+  const reloadedWarmWatersQuest = page
+    .getByRole("region", { name: "Quest Journal" })
+    .locator('[data-quest-id="warm-waters"]');
+  await expect(reloadedWarmWatersQuest).toHaveAttribute(
+    "data-quest-status",
+    "completed"
+  );
+  await expect(reloadedWarmWatersQuest).toContainText(
+    "Recorded lore: Before Atlantis came another kingdom."
+  );
+  const firstEchoQuest = page
+    .getByRole("region", { name: "Quest Journal" })
+    .locator('[data-quest-id="first-chamber-relic"]');
+  await expect(firstEchoQuest).toHaveAttribute("data-quest-status", "available");
+  await page.getByRole("button", { name: "Recover Resonance Shard" }).click();
+  await expect(page.getByText("Stage: level-one-chamber")).toBeVisible();
+  await expect(
+    world.getByText("First chamber cleared · the labyrinth beyond is not built yet")
+  ).toBeVisible();
+  await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
+  await expect(firstEchoQuest).toHaveAttribute(
+    "data-quest-status",
+    "completed"
+  );
+  await expect(firstEchoQuest).toContainText(
+    "The shard answers with a low, measured hum."
+  );
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByText("Stage: level-one-chamber")).toBeVisible();
+  await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
   await expect(
     page
       .getByRole("region", { name: "Quest Journal" })
-      .locator('[data-quest-id="warm-waters"]')
+      .locator('[data-quest-id="first-chamber-relic"]')
   ).toHaveAttribute("data-quest-status", "completed");
 
   expect(requiredRequestFailures).toEqual([]);

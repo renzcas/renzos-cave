@@ -25,11 +25,11 @@ gameplay, so none are promoted as a game screenshot.
 | Asset | Finding | Use |
 | --- | --- | --- |
 | [Axehorn Brute GLB](../../frontend/cave-ui/src/assets/Meshy_AI_Axehorn_Brute_1022154537_texture.glb) | 13.38 MB; the two copies in the active asset folder have identical SHA-256 hashes. Browser preview: 1 mesh, no skinned mesh, no animations. | Candidate in the in-app avatar comparison. |
-| [Emberblade Warrior GLB](<../../frontend/cave-ui/src/assets/Meshy_AI_Emberblade_Warrior_St_1022153558_texture (2).glb>) | 10.95 MB. Browser preview: 1 mesh, no skinned mesh, no animations. | Candidate in the in-app avatar comparison. |
+| [Emberblade Warrior GLB](<../../frontend/cave-ui/src/assets/Meshy_AI_Emberblade_Warrior_St_1022153558_texture (2).glb>) | 10.95 MB. Browser preview: 1 mesh, no skinned mesh, no animations. | Temporary in-world avatar; primitive Trog is the load-failure fallback. |
 | `Trog.blend` | `C:\Users\rjcas\OneDrive\Documents\Trog.blend`; Blender inspection found only the default 2×2×2 cube mesh (8 vertices, 6 faces), with no character materials. | Not a Trog avatar; do not export or use as the third candidate. |
 
-The comparison uses the current procedural Trog placeholder alongside the two
-GLBs. It reports mesh, rig, and animation counts when each model loads. Other
+The comparison uses the procedural Trog fallback alongside the two GLBs. It
+reports mesh, rig, and animation counts when each model loads. Other
 inventory models—including a Furyclaw Bear, a mythic warrior, Plato statues,
 and a generic `MODEL.glb`—remain unreviewed.
 

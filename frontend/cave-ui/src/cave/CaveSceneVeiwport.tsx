@@ -1,18 +1,24 @@
 import React, { useEffect, useRef } from "react";
 import { CaveWorldState, initialCaveState } from "./chamberState";
 import type { Phase1State } from "./phase1Cave";
+import type { PlayerPosition } from "./phase1Checkpoint";
 import { CaveWorldScene } from "./WorldScene";
 
 export type WorldInteractTarget =
   | "golden-bough"
   | "cave-entrance"
   | "shadow-wall"
-  | "tele-tree";
+  | "tele-tree"
+  | "ancient-tablet"
+  | "level-one-entrance"
+  | "first-chamber-relic";
 
 interface CaveSceneViewportProps {
   worldState?: CaveWorldState;
   phase1State: Phase1State;
+  initialPlayerPosition: PlayerPosition;
   onInteract?: (target: WorldInteractTarget) => void;
+  onPlayerPositionChange?: (position: PlayerPosition) => void;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -20,7 +26,9 @@ interface CaveSceneViewportProps {
 export const CaveSceneViewport: React.FC<CaveSceneViewportProps> = ({
   worldState = initialCaveState,
   phase1State,
+  initialPlayerPosition,
   onInteract,
+  onPlayerPositionChange,
   className = "",
   style,
 }) => {
@@ -28,8 +36,12 @@ export const CaveSceneViewport: React.FC<CaveSceneViewportProps> = ({
   const sceneRef = useRef<CaveWorldScene | null>(null);
   const initialStateRef = useRef<CaveWorldState>(worldState);
   const initialPhase1StateRef = useRef<Phase1State>(phase1State);
+  const initialPlayerPositionRef = useRef<PlayerPosition>(initialPlayerPosition);
   const [interactionPrompt, setInteractionPrompt] = React.useState(
-    "Click the world to control Trog · WASD/arrows move · E interacts nearby"
+    "Click the world to control the explorer · WASD/arrows move · E interacts nearby"
+  );
+  const [avatarStatus, setAvatarStatus] = React.useState(
+    "Loading temporary Emberblade avatar."
   );
 
   useEffect(() => {
@@ -39,11 +51,14 @@ export const CaveSceneViewport: React.FC<CaveSceneViewportProps> = ({
     const scene = new CaveWorldScene(
       el,
       initialStateRef.current,
-      initialPhase1StateRef.current
+      initialPhase1StateRef.current,
+      initialPlayerPositionRef.current
     );
     sceneRef.current = scene;
     scene.setOnPromptChange(setInteractionPrompt);
     scene.setOnInteract(onInteract);
+    scene.setOnPlayerPositionChange(onPlayerPositionChange);
+    scene.setOnPlayerAvatarStatusChange(setAvatarStatus);
 
     return () => {
       scene.dispose();
@@ -64,6 +79,10 @@ export const CaveSceneViewport: React.FC<CaveSceneViewportProps> = ({
   useEffect(() => {
     sceneRef.current?.setOnInteract(onInteract);
   }, [onInteract]);
+
+  useEffect(() => {
+    sceneRef.current?.setOnPlayerPositionChange(onPlayerPositionChange);
+  }, [onPlayerPositionChange]);
 
   return (
     <div
@@ -96,7 +115,10 @@ export const CaveSceneViewport: React.FC<CaveSceneViewportProps> = ({
           pointerEvents: "none",
         }}
       >
-        {interactionPrompt}
+        <div>{interactionPrompt}</div>
+        <div style={{ marginTop: 4, color: "#cbd5e1", fontSize: 11 }}>
+          {avatarStatus}
+        </div>
       </div>
     </div>
   );

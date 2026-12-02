@@ -18,11 +18,20 @@ const catalogSource = readFileSync(
 );
 const quests = parseQuestCatalog(catalogSource);
 
-test("loads all twelve quests and keeps unavailable regions planned", () => {
-  assert.equal(quests.length, 12);
+test("loads all thirteen quests and keeps unavailable regions planned", () => {
+  assert.equal(quests.length, 13);
   assert.equal(getQuestStatus(quests[0], []), "available");
   assert.equal(getQuestStatus(quests[1], []), "locked");
-  assert.equal(getQuestStatus(quests[3], ["warm-waters"]), "planned");
+  const forgottenForest = quests.find(
+    (quest) => quest.id === "forgotten-forest"
+  );
+  assert.ok(forgottenForest);
+  assert.equal(
+    getQuestStatus(forgottenForest, ["warm-waters"]),
+    "planned"
+  );
+  assert.equal(getQuestStatus(quests[3], ["warm-waters"]), "available");
+  assert.match(quests[2].lore ?? "", /The Cave remembers what the world forgets/);
 });
 
 test("blocks out-of-order events and completes each quest only once", () => {
@@ -51,6 +60,25 @@ test("blocks out-of-order events and completes each quest only once", () => {
     "first-tele-tree-grown"
   );
   assert.equal(second.newlyCompleted?.id, "shadow-wall");
+
+  const warmWatersBeforeTablet = completeQuestForEvent(
+    quests,
+    [...second.completedIds, "shadow-wall"],
+    "warm-waters-chamber-selected"
+  );
+  assert.equal(warmWatersBeforeTablet.newlyCompleted, null);
+  const warmWaters = completeQuestForEvent(
+    quests,
+    [...second.completedIds, "shadow-wall"],
+    "ancient-tablet-read"
+  );
+  assert.equal(warmWaters.newlyCompleted?.id, "warm-waters");
+  const firstEcho = completeQuestForEvent(
+    quests,
+    warmWaters.completedIds,
+    "first-chamber-relic-recovered"
+  );
+  assert.equal(firstEcho.newlyCompleted?.id, "first-chamber-relic");
 });
 
 test("rejects unknown prerequisites and cyclic quest chains", () => {

@@ -15,21 +15,34 @@ four-level ascent, external engines, telemetry, or new repositories.
 ## Current implementation
 
 - [`WorldScene.js`](../../frontend/cave-ui/src/cave/WorldScene.js) contains the
-  Golden Bough, Cave Entrance, Shadow Wall, first TELE-TREE, a 13-unit movement
-  boundary, and gate/wall movement constraints.
+  Golden Bough, Cave Entrance, Shadow Wall, first TELE-TREE, Warm Waters arch,
+  Memory Pool, Ancient Tablet, circle/box obstacle collision, and a 13-unit
+  movement boundary.
 - The Three.js canvas supports movement and `[E]` interactions at the Golden
   Bough, Cave Entrance, Shadow Wall, and TELE-TREE seed. The seed appears after
   the Shadow Wall challenge is solved; pressing `[E]` nearby grows the branch.
+  An accessible **Awaken TELE-TREE** control uses the same transition.
+- After the TELE-TREE grows, its passage opens. The Ancient Tablet can be read
+  with `[E]` nearby or with the accessible UI fallback; the inscription is
+  saved as the Warm Waters quest's journal lore.
 - [`phase1Cave.ts`](../../frontend/cave-ui/src/cave/phase1Cave.ts) owns the
   Golden Bough, entry, observation, challenge-completion, and first-branch
   rules.
 - [`quests.yaml`](../../frontend/cave-ui/src/quests/quests.yaml) defines the
-  Golden Bough and Shadow Wall quests. The quest journal persists completion
-  IDs, but the Phase 1 world state currently starts fresh after reload.
+  Golden Bough, Shadow Wall, Warm Waters, and First Echo quests. The versioned
+  checkpoint stores Phase 1 progression, chamber state, validated quest IDs,
+  player X/Z position, and XP; see the [save-state schema](./SaveStateSchema.md).
+  Existing quest-progress saves migrate at the default spawn; invalid
+  checkpoint data reports a notice and falls back to validated quest progress.
+- After the Ancient Tablet is read, a compact Level 1 arch, tunnel, and gate
+  appear. The gate opens through the shared `[E]` interaction, revealing the
+  Resonance Chamber, its shard relic, and the First Echo quest. The larger
+  labyrinth beyond is intentionally not built.
 - [`ShadowWallChamber.tsx`](../../frontend/cave-ui/src/game/chambers/ShadowWallChamber.tsx)
   is a playable 2D puzzle with obstacle collision and save slots. The 3D
-  avatar is currently built from primitive geometry; the avatar comparison
-  modal previews it alongside the Axehorn and Emberblade candidates.
+  explorer loads Emberblade as a temporary static avatar; the primitive Trog
+  remains visible as a fallback, and the comparison modal still previews both
+  candidate GLBs.
 
 ## Player flow
 
@@ -40,8 +53,11 @@ four-level ascent, external engines, telemetry, or new repositories.
 | Cave Entrance | Walk through and interact with the entrance | Prevent passage before the Bough; after entry, update the objective and checkpoint. |
 | Shadow Wall | Approach and press `[E]` to observe | Show the observation prompt, a concise story beat, and the next objective. |
 | Shadow challenge | Solve Chamber 001 | Keep the current safe puzzle; its success reveals the TELE-TREE seed but does not award the branch. |
-| TELE-TREE | Approach the visible seed and press `[E]` to awaken the prepared branch | Animate growth, record one relic/reward, complete Quest 2, and save a resumable checkpoint. |
-| Quest complete | Review the journal and continue | Show completion, learning takeaway, and the next available destination: Warm Waters. |
+| TELE-TREE | Approach the visible seed and press `[E]` to awaken the prepared branch | Animate growth, record one relic/reward, and complete Quest 2. |
+| Warm Waters | Pass through the opened arch and press `[E]` by the Ancient Tablet | Show the inscription, record Civilization Fragment I in the journal, and persist the Warm Waters quest. |
+| Level 1 entrance | Read the tablet, approach the doorway, and press `[E]` | Open the gate and reveal the first chamber. |
+| First Echo | Enter the Resonance Chamber and press `[E]` at the shard | Record the relic, discovery, XP, and First Echo quest once. |
+| Checkpoint | Reload after making progress | Restore Phase 1, chamber, quest, XP, and player-position state. |
 
 Use the same transition functions for keyboard, mouse, and accessible UI
 controls. UI controls remain available as fallback, but should not be required
@@ -59,17 +75,22 @@ landfall
   -> shadow-challenge-completed
   -> tele-tree-awakened
   -> shadow-wall quest complete
+  -> warm-waters tablet read
+  -> Level 1 entrance
+  -> First Echo relic recovered
 ```
 
 `shadowWallChallengeCompleted` records Chamber 001 completion and reveals the
 seed without growing it. `tele-tree-awakened` is emitted once when the first
-branch is added through the `[E]` interaction. The Phase 1 checkpoint and quest
-IDs still need to be persisted together.
+branch is added through the `[E]` interaction. The Resonance Shard is only
+recoverable after entering Level 1 and completes the First Echo quest once.
+Checkpoint loading reconciles saved quest IDs with Phase 1 state so a later
+quest cannot restore the player to an earlier stage.
 
 Persist the Phase 1 checkpoint and quest IDs together as one versioned save
 record. Validate the record on load; never restore a later quest while placing
-the player at an earlier stage. A corrupt or unsupported save should show a
-visible notice and offer a clean restart rather than silently claiming success.
+the player at an earlier stage. Corrupt or unsupported checkpoint data produces
+a visible notice and falls back to validated legacy quest progress.
 
 ## Slice acceptance criteria
 
@@ -83,12 +104,13 @@ visible notice and offer a clean restart rather than silently claiming success.
 4. TELE-TREE is visible before awakening, has its own proximity target, and
    grows only after the Shadow Wall challenge is complete. Its quest event is
    one-time; fallback UI uses the same transition.
-5. After reload, the player resumes at a valid checkpoint consistent with
-   completed quests. Do not persist quest completion while resetting the world
-   to an earlier state.
-6. Missing or invalid character GLBs fall back to the current primitive Trog
-   without preventing the world from loading.
-7. The browser health check verifies a rendered WebGL canvas, one-time quest
+5. After reload, the player resumes with Phase 1, chamber, quest, XP, and
+   position state consistent with completed quests.
+6. The Level 1 entrance reveals a navigable first chamber; the Resonance Shard
+   completes its quest once and persists after reload.
+7. Missing or invalid Emberblade GLBs fall back to the primitive Trog without
+   preventing the world from loading.
+8. The browser health check verifies a rendered WebGL canvas, one-time quest
    completion, checkpoint restoration, and no fatal page or JavaScript console
    errors. The optional Hub telemetry feed may remain unavailable.
 
@@ -103,21 +125,21 @@ The inventory found these candidate files in the active Cave UI:
 The inventory also found backup/download copies. The active project contains
 two Axehorn files with identical SHA-256 hashes, so treat them as one model,
 not two alternatives. The comparison modal previews the Axehorn and Emberblade
-against the current primitive Trog. Both GLBs load as one static mesh with no
-skinning or animations, so neither is ready to replace the in-world avatar
-without further rigging and animation work. Keep the primitive avatar as
-fallback; no final candidate has been selected.
+against the primitive Trog. Both GLBs load as one static mesh with no skinning
+or animations. Emberblade is now the temporary in-world avatar; the primitive
+Trog remains the fallback, and Emberblade still needs rigging/animation before
+it can be treated as a final character choice.
 
 ## Implementation order
 
-1. [ ] Persist Phase 1 completion and quest IDs together as one validated
-   checkpoint.
+1. [x] Persist Phase 1, chamber, quest, XP, and player-position state together
+   as one validated checkpoint, including migration from legacy quest saves.
 2. [x] Add the TELE-TREE proximity target and route it through the existing
    Phase 1 transition.
-3. [ ] Add focused movement tests for the current gate/wall/boundary and new
-   solid-prop collision.
-4. [x] Preview the two candidate GLBs; keep the primitive avatar until a
-   rigged, animated candidate is ready.
+3. [x] Add focused movement tests for solid-prop collision and boundary
+   resolution.
+4. [x] Preview both candidate GLBs and use Emberblade temporarily with the
+   primitive Trog as a visible fallback.
 5. [x] Run the unit, production-build, and browser health checks from a fresh
    profile.
 

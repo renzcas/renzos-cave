@@ -23,12 +23,30 @@
   title: The Warm Waters
   region: Warm Waters
   implementation: playable
-  objective: Choose a chamber from the Warm Waters Hub and chart its first route.
-  learning: Memory, orientation, and safe exploration.
-  reward: Memory Seed
+  objective: Read the Ancient Tablet and record the first civilization fragment.
+  learning: Memory, history, and evidence across civilizational cycles.
+  reward: Civilization Fragment I
+  lore: >-
+    Before Atlantis came another kingdom. Before Lemuria came another memory.
+    Before Hyperborea came another dream. The Cave remembers what the world
+    forgets.
   prerequisites:
     - shadow-wall
-  completionEvent: warm-waters-chamber-selected
+  completionEvent: ancient-tablet-read
+
+- id: first-chamber-relic
+  title: The First Echo
+  region: Level 1 - Resonance Chamber
+  implementation: playable
+  objective: Enter the first Level 1 chamber and recover its Resonance Shard.
+  learning: Use an echo as evidence of a chamber's shape and remembered history.
+  reward: Resonance Shard
+  lore: >-
+    The shard answers with a low, measured hum. Its inscription reads: The Cave
+    remembers the shape of the lost world.
+  prerequisites:
+    - warm-waters
+  completionEvent: first-chamber-relic-recovered
 
 - id: forgotten-forest
   title: The Forgotten Forest

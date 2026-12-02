@@ -87,6 +87,11 @@ export function QuestJournal({
               <div style={{ marginTop: 3, fontSize: 13 }}>
                 <strong>Reward:</strong> {quest.reward}
               </div>
+              {status === "completed" && quest.lore && (
+                <div style={{ marginTop: 8, fontSize: 13 }}>
+                  <strong>Recorded lore:</strong> {quest.lore}
+                </div>
+              )}
               {status === "locked" && (
                 <div style={{ marginTop: 3, fontSize: 12, color: "#4b5563" }}>
                   Unlocks after: {prerequisiteTitles.join(", ")}

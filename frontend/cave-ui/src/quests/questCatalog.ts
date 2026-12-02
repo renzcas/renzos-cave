@@ -11,6 +11,7 @@ export interface QuestDefinition {
   objective: string;
   learning: string;
   reward: string;
+  lore?: string;
   prerequisites: string[];
   completionEvent?: string;
 }
@@ -62,6 +63,8 @@ function parseQuest(value: unknown, index: number): QuestDefinition {
     value.completionEvent === undefined
       ? undefined
       : requiredText(value, "completionEvent", path);
+  const lore =
+    value.lore === undefined ? undefined : requiredText(value, "lore", path);
 
   if (implementation === "playable" && !completionEvent) {
     throw new Error(`${path}.completionEvent is required for playable quests`);
@@ -78,6 +81,7 @@ function parseQuest(value: unknown, index: number): QuestDefinition {
     objective: requiredText(value, "objective", path),
     learning: requiredText(value, "learning", path),
     reward: requiredText(value, "reward", path),
+    lore,
     prerequisites: prerequisiteValue.map((prerequisite) =>
       (prerequisite as string).trim()
     ),

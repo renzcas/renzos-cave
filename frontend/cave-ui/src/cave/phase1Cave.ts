@@ -3,7 +3,10 @@
   | "golden-bough"
   | "cave-entrance"
   | "shadow-wall"
-  | "first-tele-tree";
+  | "first-tele-tree"
+  | "warm-waters"
+  | "level-one-entrance"
+  | "level-one-chamber";
 
 export interface TeleTreeBranch {
   id: string;
@@ -22,6 +25,9 @@ export interface Phase1State {
   shadowWallObserved: boolean;
   shadowWallChallengeCompleted: boolean;
   teleTreeBranches: TeleTreeBranch[];
+  ancientTabletRead: boolean;
+  enteredLevelOne: boolean;
+  firstChamberRelicRecovered: boolean;
 }
 
 export function createPhase1State(): Phase1State {
@@ -34,7 +40,21 @@ export function createPhase1State(): Phase1State {
     shadowWallObserved: false,
     shadowWallChallengeCompleted: false,
     teleTreeBranches: [],
+    ancientTabletRead: false,
+    enteredLevelOne: false,
+    firstChamberRelicRecovered: false,
   };
+}
+
+function currentProgressStep(state: Phase1State): Phase1StepId {
+  if (state.firstChamberRelicRecovered) return "level-one-chamber";
+  if (state.enteredLevelOne) return "level-one-entrance";
+  if (state.ancientTabletRead) return "warm-waters";
+  if (state.teleTreeBranches.length > 0) return "first-tele-tree";
+  if (state.shadowWallObserved) return "shadow-wall";
+  if (state.enteredCave) return "cave-entrance";
+  if (state.hasGoldenBough) return "golden-bough";
+  return "landfall";
 }
 
 export function claimPhase1GoldenBough(state: Phase1State): Phase1State {
@@ -59,13 +79,21 @@ export function enterPhase1Cave(state: Phase1State): {
     };
   }
 
+  if (state.enteredCave) {
+    return {
+      state,
+      entered: false,
+      message: "You are already inside the Cave.",
+    };
+  }
+
   return {
     entered: true,
     message: "Warm air rises from below.\n\nThe gate parts.\n\nYou enter the Cave of Shadows.",
     state: {
       ...state,
       enteredCave: true,
-      step: "cave-entrance",
+      step: state.enteredCave ? state.step : "cave-entrance",
     },
   };
 }
@@ -89,7 +117,7 @@ export function observeShadowWall(state: Phase1State): {
     state: {
       ...state,
       shadowWallObserved: true,
-      step: state.teleTreeBranches.length > 0 ? "first-tele-tree" : "shadow-wall",
+      step: currentProgressStep({ ...state, shadowWallObserved: true }),
     },
   };
 }
@@ -182,7 +210,7 @@ export function growFirstTeleTree(
     state: {
       ...state,
       shadowWallObserved: true,
-      step: "first-tele-tree",
+      step: currentProgressStep({ ...state, teleTreeBranches: [firstBranch] }),
       teleTreeBranches: alreadyGrown
         ? state.teleTreeBranches
         : [...state.teleTreeBranches, firstBranch],
@@ -192,4 +220,104 @@ export function growFirstTeleTree(
 
 export function isPhase2Unlocked(teleTreeLevel: number): boolean {
   return teleTreeLevel >= 1;
+}
+
+export function readAncientTablet(state: Phase1State): {
+  state: Phase1State;
+  read: boolean;
+  newlyRead: boolean;
+  message: string;
+} {
+  if (state.teleTreeBranches.length === 0) {
+    return {
+      state,
+      read: false,
+      newlyRead: false,
+      message: "Grow the first TELE-TREE branch to open the Warm Waters passage.",
+    };
+  }
+
+  if (state.ancientTabletRead) {
+    return {
+      state,
+      read: true,
+      newlyRead: false,
+      message: "The Ancient Tablet is already recorded in your journal.",
+    };
+  }
+
+  return {
+    state: { ...state, ancientTabletRead: true, step: "warm-waters" },
+    read: true,
+    newlyRead: true,
+    message: "The First Civilization Fragment is recorded in your journal.",
+  };
+}
+
+export function enterLevelOneEntrance(state: Phase1State): {
+  state: Phase1State;
+  entered: boolean;
+  message: string;
+} {
+  if (!state.ancientTabletRead) {
+    return {
+      state,
+      entered: false,
+      message: "Read the Ancient Tablet to reveal the Level 1 entrance.",
+    };
+  }
+
+  if (state.enteredLevelOne) {
+    return {
+      state,
+      entered: false,
+      message: "The Level 1 entrance is open. The labyrinth beyond is not built yet.",
+    };
+  }
+
+  return {
+    state: {
+      ...state,
+      enteredLevelOne: true,
+      step: "level-one-entrance",
+    },
+    entered: true,
+    message: "The Level 1 entrance is open. The labyrinth beyond is not built yet.",
+  };
+}
+
+export function recoverFirstChamberRelic(state: Phase1State): {
+  state: Phase1State;
+  recovered: boolean;
+  message: string;
+} {
+  if (!state.enteredLevelOne) {
+    return {
+      state,
+      recovered: false,
+      message: "Enter the Level 1 doorway before searching for its relic.",
+    };
+  }
+
+  if (state.firstChamberRelicRecovered) {
+    return {
+      state,
+      recovered: false,
+      message: "The Resonance Shard is already recorded in your Quest Journal.",
+    };
+  }
+
+  const nextState = {
+    ...state,
+    firstChamberRelicRecovered: true,
+  };
+  return {
+    state: {
+      ...nextState,
+      step: currentProgressStep(nextState),
+    },
+    recovered: true,
+    message:
+      "The Resonance Shard hums in your hands. The first chamber records a world that ended before the Cave began.",
+  };
 }

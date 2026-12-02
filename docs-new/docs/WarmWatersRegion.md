@@ -1,6 +1,6 @@
 # Warm Waters Region
 
-**Status:** region design draft
+**Status:** first spatial slice implemented; full region remains in development
 **Role:** a quiet, readable hub after the first TELE-TREE branch and before the
 deeper descent.
 
@@ -11,10 +11,12 @@ telemetry dashboard. It should turn the first quest's observations into a
 small, revisitable place where players can review what they learned, choose a
 chamber, and save progress.
 
-The current [`WarmWatersHub.tsx`](../../frontend/cave-ui/src/components/WarmWatersHub.tsx)
-is a visual cockpit panel with three stations, art cards, and chamber-selection
-buttons. It is not yet a spatial 3D region. The design below extends that
-existing slice rather than replacing the Cave or adding another engine.
+The 3D Cave now contains a compact Warm Waters arch, a rippling Memory Pool,
+and an Ancient Tablet. Growing the first TELE-TREE branch opens the passage;
+reading the tablet records the first civilization fragment in the Quest
+Journal. The [`WarmWatersHub.tsx`](../../frontend/cave-ui/src/components/WarmWatersHub.tsx)
+remains an optional cockpit panel with chamber-selection controls, not the
+authoritative source of quest completion.
 
 ## Spatial layout
 
@@ -42,17 +44,16 @@ Use those definitions rather than inventing a parallel chamber registry.
 
 | Landmark | Interaction | Learning / reward |
 |---|---|---|
-| Memory Pool | Press `[E]` to replay the player's Golden Bough and Shadow Wall observations as a short sequence; choose which observation supports a conclusion. | Memory Seed; a journal entry distinguishing observation from inference. |
+| Memory Pool | Read the ripple animation; a replayable observation puzzle is still planned. | Memory Seed; a journal entry distinguishing observation from inference (planned). |
+| Ancient Tablet | Press `[E]` nearby, or use the accessible **Read Ancient Tablet** control after the passage opens. | Civilization Fragment I; the inscription is recorded in the completed Warm Waters quest. |
 | Echo-Stone Ring | Activate three stones in the order the player encountered the clues. A wrong order gives a gentle hint and allows another attempt. | Echo Fragment; reinforces recall without a fail state. |
 | Lore Tablet Shelf | Inspect authored, short-form cards for the Cave's route, characters, and one learning concept. | Lore entries; readable again from the journal. |
 | TELE-TREE Root Nexus | Show completed and available branches; selecting a branch opens its associated chamber or lesson. | A navigation map, not a second source of quest truth. |
 | Chamber Gates | Select one of the existing five chamber presets and travel into that chamber. | New route destination; existing character and chamber state remain authoritative. |
 
-The current `warm-waters-chamber-selected` quest event is a useful prototype
-trigger, but clicking a cockpit button is not a satisfying region-discovery
-condition. Once the spatial area exists, replace that trigger with an explicit
-first-interaction event such as completing the Memory Pool clue. Keep the quest
-completion idempotent and do not award extra XP for merely opening a panel.
+The `ancient-tablet-read` event completes Warm Waters once, after the Shadow
+Wall quest unlocks it. Selecting a chamber in the cockpit does not complete the
+quest or award XP.
 
 ## Visual and audio direction
 
@@ -70,8 +71,10 @@ completion idempotent and do not award extra XP for merely opening a panel.
 
 ## State and accessibility
 
-- Entering Warm Waters creates a checkpoint after the first branch is saved.
-- The memory sequence is replayable; it never consumes or erases a clue.
+- The Warm Waters quest, Phase 1 route, chamber state, XP, and player position
+  persist in the versioned Cave checkpoint.
+- The memory sequence is planned to be replayable without consuming or erasing
+  a clue.
 - Every `[E]` interaction also has a visible button or keyboard-accessible
   equivalent, with focusable controls and live status feedback.
 - Color is never the only signal for active, completed, or unavailable
@@ -81,18 +84,20 @@ completion idempotent and do not award extra XP for merely opening a panel.
 
 ## Build sequence
 
-1. Convert the current panel's three cards into authored landmark definitions
-   while keeping its existing fallback presentation.
-2. Add a compact spatial loop and collision-tested shoreline.
-3. Add the Memory Pool interaction and one persisted clue; connect the Warm
-   Waters quest to that event.
-4. Add Echo Stones and Lore Tablets as replayable, data-backed interactions.
-5. Connect chamber gates to the existing chamber registry and add a browser
+1. [x] Add the compact 3D arch, Memory Pool, tablet landmark, and ripple effect.
+2. [x] Open the passage after the first TELE-TREE branch and add solid-object
+   movement constraints.
+3. [x] Record the Ancient Tablet inscription through the Warm Waters quest and
+   show it in the Quest Journal after reload.
+4. [ ] Add the Memory Pool observation puzzle and persist its replayable clue.
+5. [ ] Add Echo Stones and additional Lore Tablets as replayable, data-backed
+   interactions.
+6. Connect chamber gates to the existing chamber registry and add a browser
    health-check route through the region.
 
 ## Definition of done
 
-A player who completes the first TELE-TREE quest can enter Warm Waters, learn
-the route from the space itself, solve the memory clue, revisit its result,
-save, reload, and continue through one of the existing chamber gates. No live
-external service or new repository is required.
+A player who completes the first TELE-TREE quest can enter Warm Waters, read
+the first lore artifact in-world, and revisit it in the Quest Journal after
+reload. The memory puzzle and spatial chamber gates remain future work. No
+live external service or new repository is required.
