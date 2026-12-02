@@ -24,6 +24,7 @@ import {
   CaveSceneViewport,
   type WorldInteractTarget,
 } from "./cave/CaveSceneVeiwport";
+import { RenzoverseTelemetryPanel } from "./cave/RenzoverseTelemetryPanel";
 import { ShadowWallChamber } from "./game/chambers";
 import WarmWatersHub from "./components/WarmWatersHub";
 
@@ -452,6 +453,7 @@ export default function Cockpit() {
             <div style={{ marginBottom: 8, fontSize: 12, color: "#6b7280" }}>
               Click the world, then use WASD/arrows to move Trog · drag to orbit · scroll to zoom
             </div>
+            <RenzoverseTelemetryPanel />
             <CaveSceneViewport
               worldState={caveState}
               phase1State={phase1State}
