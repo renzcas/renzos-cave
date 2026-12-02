@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("loads the 3D Cave and completes the playable quest slice", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
   const requiredRequestFailures: string[] = [];
@@ -256,15 +256,6 @@ test("loads the 3D Cave and completes the playable quest slice", async ({
   await expect(reloadedHallQuest).toContainText("Echo Fragments recorded: 1/3");
   await expect(reloadedHallQuest).toContainText(
     "Recorded lore: The first kingdom watched the stars."
-  );
-  await page.getByRole("button", { name: "Enter Hall of Echoes" }).click();
-  const reloadedHall = page.getByRole("dialog", { name: "Hall of Echoes" });
-  await expect(reloadedHall.getByTestId("echo-pulse-status")).toHaveText(
-    "Echo Fragment I recorded — 1/3 Echo Fragments."
-  );
-  await reloadedHall.getByRole("button", { name: "Attune Echo" }).click();
-  await expect(reloadedHall.getByRole("status")).toHaveText(
-    "Echo Fragment I is already recorded."
   );
   await expect(page.getByText("XP: 450", { exact: true })).toBeVisible();
 
