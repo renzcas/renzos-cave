@@ -136,6 +136,27 @@ test("records Hall fragments and grants the Civilization Fragment II XP once", (
   assert.equal(previouslyAwarded.state.xpAwarded, true);
 });
 
+test("rejects Hall fragments recorded out of order", () => {
+  const initialState = createHallOfEchoesState();
+  const earlyMemory = recordHallOfEchoFragment(initialState, "memory");
+
+  assert.deepEqual(earlyMemory.state, initialState);
+  assert.equal(earlyMemory.newlyRecorded, false);
+  assert.equal(earlyMemory.newlyCompleted, false);
+  assert.equal(earlyMemory.xpReward, 0);
+
+  const observation = recordHallOfEchoFragment(
+    initialState,
+    "observation"
+  ).state;
+  const earlyPattern = recordHallOfEchoFragment(observation, "pattern");
+
+  assert.deepEqual(earlyPattern.state, observation);
+  assert.equal(earlyPattern.newlyRecorded, false);
+  assert.equal(earlyPattern.newlyCompleted, false);
+  assert.equal(earlyPattern.xpReward, 0);
+});
+
 test("persists Fragment I across reload without awarding XP", () => {
   const { storage } = createStorage();
   const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;

@@ -58,6 +58,22 @@ export function recordHallOfEchoFragment(
     };
   }
 
+  const fragmentIndex = HALL_OF_ECHOES_FRAGMENT_IDS.indexOf(fragment);
+  const missingPrerequisite =
+    fragmentIndex > 0 &&
+    HALL_OF_ECHOES_FRAGMENT_IDS
+      .slice(0, fragmentIndex)
+      .some((id) => !state.recordedFragments.includes(id));
+
+  if (missingPrerequisite) {
+    return {
+      state,
+      newlyRecorded: false,
+      newlyCompleted: false,
+      xpReward: 0,
+    };
+  }
+
   const recordedFragments = [...state.recordedFragments, fragment];
   const complete = HALL_OF_ECHOES_FRAGMENT_IDS.every((id) =>
     recordedFragments.includes(id)
