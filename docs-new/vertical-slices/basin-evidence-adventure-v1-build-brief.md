@@ -18,13 +18,28 @@ The Cave rewards engagement with the learning process, not a predetermined
 conclusion. Players may reach different evidence-supported conclusions or
 decide that uncertainty remains.
 
+## System guiding principles
+
+- Treat reports, observations, hypotheses, model outputs, and established
+  facts as distinct; a pattern or confidence value is not proof.
+- Keep missing information and uncertainty visible. Mark proposed evidence
+  as something to seek, not something already collected.
+- Let simulations and telemetry inform inquiry without deciding for the
+  player or claiming to know what the player thinks.
+- Keep judgment and responsibility with the player; preserve the options to
+  keep, revise, qualify, or withhold.
+- Keep integrations bounded and add them only when they strengthen a
+  demonstrated learning adventure.
+
 ## Adventure pitch
 
-Two fictional basin stations missed their reporting windows. A maintenance
-notice came first. A rumor blames an upstream diversion, but the fixture does
-not establish a change in water availability. The player chooses what to
-investigate, uncovers the limits of each claim, and decides whether to keep,
-revise, qualify, or withhold judgment.
+Two fictional basin stations missed their reporting windows. A source note
+claims a maintenance notice was published before the reporting gap, but the
+fixture lacks the source payload and a verifiable gap timestamp, so that
+sequence cannot be independently checked. A rumor blames an upstream
+diversion, but the fixture does not establish a cause or a change in water
+availability. The player chooses what to investigate, uncovers the limits of
+each claim, and decides whether to keep, revise, qualify, or withhold judgment.
 
 The mystery must stay faithful to the checked-in
 `evt-basin-resilience-01` ScenarioEvent and its matching CaveReturn fixture.
@@ -53,14 +68,17 @@ three-day water interruption as fixture facts.
 
 ### 1. The silent reports
 
-**Cave voice:** “Two basin stations missed their scheduled reports. A
-maintenance notice came first. A rumor blames an upstream diversion. The
-water’s status is not established by these reports. What will you investigate?”
+**Cave voice:** “Two basin stations missed their scheduled reports. A source
+note claims a maintenance notice was published before the reporting gap, but
+we cannot independently check that sequence from these records. A rumor
+blames an upstream diversion. The water’s status is not established by these
+reports. What will you investigate?”
 
-Show four evidence cards: the two missed reports, the prior maintenance
-notice, the diversion rumor, and the analysis limit. Each card opens its
+Show four evidence cards: the missed reports, the source's maintenance-sequence
+claim, the diversion rumor, and the analysis limit. Each card opens its
 fictional source and displays its claim category and fixture confidence
-annotation. Avoid dramatic copy that turns a rumor into a fact.
+annotation. Avoid dramatic copy that turns a source claim or rumor into an
+independently verified fact.
 
 ### 2. A working theory, not a verdict
 
@@ -100,10 +118,12 @@ a cause.
 
 **Prompt:** “What evidence shifted your view? What remains uncertain?”
 
-The player may write and explicitly save a reflection, or skip. A failed save
-must be visible; it must not pretend to succeed or advance progression.
-Skipping ends the review normally but does not count as a saved reflection
-for the existing Reflection Branch.
+The interface states that reflection is optional, never scored, and not used
+to infer or diagnose the player's thoughts. The player may write and
+explicitly save a reflection, or skip. A failed save must be visible; it must
+not pretend to succeed or advance progression. Skipping ends the review
+normally but does not count as a saved reflection for the existing Reflection
+Branch.
 
 ### 7. Return with a clearer map
 
@@ -196,8 +216,9 @@ Checkpoint v4 is unchanged; transient review state is not persisted.
 
 Earlier working-tree evidence and the later isolated-candidate results:
 
-- `npm run test:unit`: 89 tests pass, including the six CaveReturn CV cases,
-  reasoning-state cases, record-only persistence, and orphaned-branch recovery.
+- `npm run test:unit`: 90 tests pass, including the six CaveReturn CV cases,
+  reasoning-state and fixture-category cases, record-only persistence, and
+  orphaned-branch recovery.
 - `npm run build`: passes and emits both Cave and InfoComp entries; the
   existing large-bundle warning remains.
 - `npx playwright test basin-evidence-review.spec.ts --workers=1`: three

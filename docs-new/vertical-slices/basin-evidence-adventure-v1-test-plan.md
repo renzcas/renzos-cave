@@ -13,6 +13,64 @@ This plan verifies software behavior, not educational effectiveness. A claim
 that players improve at evaluating evidence requires a separate,
 consent-based playtest with a recorded method.
 
+## Proposed one-tester cold paper check — not run
+
+This is a brief clarity check for the paper-only *The Missing Reports* idea,
+not a test of the Basin UI or evidence of learning effectiveness. One
+consenting volunteer is enough to start; allow about five minutes. Use only
+the short prompt below, without the build brief, design explanation, or
+suggested answer choices.
+
+Before starting, confirm the volunteer is comfortable participating. Say:
+
+> This is a short paper-only concept check. I am testing whether the wording is
+> clear, not testing you. Please read the prompt and answer in your own words.
+> You can skip anything or stop at any time. I will not explain or hint while
+> you read.
+
+Have the prompt and a timer ready. Think-aloud is optional; note pauses or
+re-reads without interrupting.
+
+> Two fictional basin stations missed scheduled reporting windows. A source
+> note claims a maintenance notice was published before the reporting gap, but
+> the source payload and a verifiable gap timestamp are unavailable, so that
+> sequence cannot be independently checked. A rumor suggests an upstream
+> diversion; the reports do not establish a cause or a change in water
+> availability.
+>
+> What would you ask the Basin team to check next, and what would that record
+> help establish?
+
+Ask, without correcting or leading:
+
+1. What do these notes support?
+2. What remains unknown or not established?
+3. What record would you request next, and what question would it help answer?
+4. Would you try another short case? Why or why not?
+
+Record brief anonymous notes in the participant's own words: whether they
+separate the source claim from verified chronology, distinguish missing data
+from an unestablished cause, and name a useful next record. Do not request
+probability estimates, score the participant, or suggest candidate records
+before hearing their answer. If they choose to stop, stop immediately.
+
+### Cold-read run log — The Missing Reports (paper-only)
+
+- **Date / anonymous tester label:** [YYYY-MM-DD / Tester 1]
+- **Consent confirmed:** [Yes / No — do not proceed without consent]
+- **Read time:** [mm:ss]
+- **Unprompted pauses, re-reads, or comments:** [brief notes]
+- **What the tester says is supported:** [their words]
+- **What they say remains unknown:** [their words]
+- **Next record requested and why:** [their words]
+- **Would they try another case? Why or why not?:** [their words]
+- **Clarity notes / wording to revisit:** [brief notes]
+
+This single check can reveal wording confusion or initial curiosity only. It
+does not validate learning, demand, or usability across players. Keep the idea
+**Proposed** and paper-only regardless of the result; report it as unrun until
+a real participant completes it.
+
 ## Test levels and scope
 
 | Level | Purpose | Scope |
@@ -66,19 +124,19 @@ verified. The current matrix below records which focused checks now exist.
 | Criterion | Owner | Planned test and level | Pass condition | Status |
 |---|---|---|---|---|
 | `AC-01` | Scenario Presentation Layer | Fixture parity and focused Basin browser flow | Fixture data is kept distinct from the player's working hypothesis. | Implemented; optional Bridge mirror parity and focused browser checks pass. |
-| `AC-02` | Scenario Presentation Layer | `uncertainty_and_confidence_are_visible` — browser | Rumor stays unverified; uncertainty is visible; confidence is labeled a fixture annotation, not probability. | Implemented; focused browser test asserts the annotation and uncertainty preview. |
-| `AC-03` | Scenario Presentation Layer | `evidence_and_inference_remain_distinct` — unit and browser | Observation, inference, and player conclusion have distinct labels/state; no official answer is shown. | Implemented; source claims and player hypothesis are separately labeled. |
+| `AC-02` | Scenario Presentation Layer | `uncertainty_and_confidence_are_visible` — browser | Rumor stays unverified; uncertainty is visible; confidence is labeled a fixture annotation, not probability. | Implemented; intro attributes the sequence to a source claim and states the missing payload/timestamp limits; browser asserts this alongside the confidence disclaimer. |
+| `AC-03` | Scenario Presentation Layer | `evidence_and_inference_remain_distinct` — unit and browser | Observation, inference, and player conclusion have distinct labels/state; no official answer is shown. | Implemented; unit test locks the fixture's observation/rumor/analysis categories, and browser checks their labels alongside the player's working hypothesis. |
 | `AC-04` | Learning Loop | `basinEvidenceReview.test.ts` | Hypothesis can be created before/during review, changed, or left as insufficient evidence without scoring. | Implemented; focused state tests pass. |
-| `AC-05` | Learning Loop | `basin-evidence-review.spec.ts` | Rune of Comparison is selectable and says what it can and cannot establish. | Implemented; focused browser flow passes. |
+| `AC-05` | Learning Loop | `basin-evidence-review.spec.ts` | Rune of Comparison is selectable and says what it can and cannot establish. | Implemented; focused browser assertions check the tool title and stated limits. |
 | `AC-06` | Learning Loop | Unit and focused browser progression snapshot | Flow uses local fixtures only and leaves XP, quests, Hall, and branches unchanged. A checkpoint changes only after an explicit reflection save. | Implemented; browser snapshot and record-only reload checks pass. |
 | `AC-07` | Learning Loop | `basinEvidenceReview.test.ts` reasoning cases | Updating, keeping, qualifying, and withholding complete without answer-based penalties; skipped investigation is not marked complete. | Implemented; all four assessments and skip behavior pass unit tests. |
-| `AC-08` | Reflection System | Basin reflection UI and state tests | Prompt can be skipped; no mind-reading or judgment copy appears; reflection text stays player-authored. | Implemented; optional save/skip paths are present and skip is unit-tested. |
+| `AC-08` | Reflection System | Basin reflection UI and state tests | Prompt can be skipped; no mind-reading or judgment copy appears; reflection text stays player-authored. | Implemented; browser checks the explicit no-inference/no-diagnosis, no-score prompt, displayed player-selected assessment, and save/skip paths. |
 | `AC-09` | Reflection System | `basin-evidence-review.spec.ts` and checkpoint tests | Explicit save restores through the existing record path; failed save does not claim success or advance state. | Implemented; focused save, failure, and reload browser tests pass. |
 | `AC-10` | TELE-TREE | Existing `teleTreeBranch.test.ts` prerequisite cases — unit | Branch remains blocked without root, saved reflection, or Hall Pattern. | Implemented; prerequisite tests pass. |
 | `AC-11` | TELE-TREE | Existing `teleTreeBranch.test.ts` replay case — unit | Replaying eligible branch growth does not duplicate the branch or reward. | Implemented; replay test passes. |
 | `AC-12` | Checkpoint System | Existing `phase1Checkpoint.test.ts` round-trip cases — unit | Existing Cave/reflection/tree state serializes and restores; no new experiment-session fields are persisted. | Implemented; checkpoint and record-only round-trip tests pass. |
 | `AC-13` | Checkpoint System | `orphaned_branch_is_rejected_without_discarding_valid_progress` — unit | Valid progress survives hydration; orphaned branch data is rejected without discarding unrelated valid progress. | Implemented; focused checkpoint regression test passes. |
-| `AC-14` | Boundary Enforcement | Focused Basin Playwright request observation | Experiment sends no external, Bridge, simulation, or live-target request. Local app assets and unrelated optional Hub telemetry are excluded. | Implemented; focused browser test reports no external HTTP(S) requests. |
+| `AC-14` | Boundary Enforcement | Focused Basin Playwright request observation | Experiment sends no external, Bridge, simulation, or live-target request. Local app assets and unrelated optional Hub telemetry are excluded. | Implemented on the inspected path: the experiment component makes no network calls and saves through the local checkpoint callback; the browser observed no non-local HTTP(S) requests. Optional Hub traffic is unrelated and excluded. |
 
 ## Basin Evidence Review v1 verification note
 
@@ -216,8 +274,9 @@ distinctions are:
 
 - Two stations missed reporting windows: `reported_observation`, confidence
   annotation `0.90`.
-- A maintenance notice preceded the gap: `reported_observation`, annotation
-  `0.70`.
+- A source note claims a maintenance notice was published before the gap:
+  `reported_observation`, annotation `0.70`; this sequence is unconfirmed
+  because the raw payload and a verifiable gap timestamp are absent.
 - An upstream diversion is a rumor: `unverified_claim`, annotation `0.20`.
 - The reporting gap alone does not establish a water-availability change:
   `analysis`, annotation `0.95`.
@@ -236,7 +295,7 @@ browser tests. They do not measure whether a player learned.
 | Test ID | Scenario / action | Assertions |
 |---|---|---|
 | `RS-01` — Changing position is allowed | Start with the provisional `upstream-diversion` rumor hypothesis, compare the fixture, inspect evidence that does not establish a cause, then choose insufficient evidence. | The review succeeds, no penalty or correctness error appears, and the player can continue. Do not introduce sabotage as a fixture fact. |
-| `RS-02` — Evidence can reinforce belief | Start with a planned-maintenance working theory, inspect the prior maintenance notice, and keep the theory while acknowledging it does not prove causation. | The review succeeds; no revision is required and no reward depends on changing belief. |
+| `RS-02` — Evidence can reinforce belief | Start with a planned-maintenance working theory, inspect the maintenance-sequence claim, and keep the theory while acknowledging it does not prove causation. | The review succeeds; no revision is required and no reward depends on changing belief. |
 | `RS-03` — Uncertainty is valid | Complete comparison and evidence review, then withhold judgment because the fixture does not establish a cause. | The player reaches the normal completion path without a wrong-answer state or penalty. |
 | `RS-04` — Different conclusions are allowed | Complete the same evidence-review steps in separate states and choose keep, revise, qualify, or withhold. | Each reaches the unscored completion path; progression invariance is checked separately in browser snapshots. |
 | `RS-05` — Skipping investigation does not break flow | Attempt an assessment before comparison, then leave and restart. | The premature assessment is rejected; leaving is not marked complete or saved, and the browser checkpoint remains unchanged. |

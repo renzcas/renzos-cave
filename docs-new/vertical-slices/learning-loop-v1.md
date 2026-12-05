@@ -160,14 +160,17 @@ and checkpoint behavior remain unchanged by this proposal.
 
 Use the existing fictional `evt-basin-resilience-01` ScenarioEvent and its
 matching CaveReturn fixture. Two fictional telemetry stations missed reporting
-windows; a maintenance notice was published before the gap; an unverified
-rumor attributes it to an upstream diversion. The fixture explicitly says the
-reporting gap does not establish a change in water availability.
+windows; a source note claims a maintenance notice was published before the
+reporting gap; an unverified rumor attributes it to an upstream diversion.
+The maintenance sequence is not an independently established timeline: the
+raw source payload and a verifiable gap timestamp are absent. The fixture
+explicitly says the reporting gap does not establish a change in water
+availability.
 
 | Fixture claim | Category and confidence | Source / limit |
 |---|---|---|
 | Two fictional stations missed scheduled reporting windows | `reported_observation`, 0.90 | North Basin bulletin and Valley Cooperative note |
-| A maintenance notice preceded the reporting gap | `reported_observation`, 0.70 | Valley Cooperative note |
+| A source note reports that a maintenance notice was published before the reporting gap | `reported_observation`, 0.70 | Valley Cooperative note; raw payload and verifiable gap timestamp absent, so sequence is unconfirmed |
 | An upstream diversion caused the gap | `unverified_claim`, 0.20 | North Basin bulletin; rumor is not proof |
 | A reporting gap alone does not establish a water-availability change | `analysis`, 0.95 | Both fictional sources |
 
@@ -209,13 +212,13 @@ player may revise a hypothesis without penalty.
 
 | Screen | Content and action | Transition |
 |---|---|---|
-| 1. Shadow encounter | Introduce the fictional basin, the two missed reports, the prior maintenance notice, the unverified diversion rumor, and the open uncertainties. Label source-provided confidence as a fixture indicator, not a calibrated probability. | Continue to hypothesis; allow opening source notes. |
+| 1. Shadow encounter | Introduce the fictional basin, the two missed reports, the source's maintenance-sequence claim, the unverified diversion rumor, and the open uncertainties. Label source-provided confidence as a fixture indicator, not a calibrated probability. | Continue to hypothesis; allow opening source notes. |
 | 2. Working hypothesis | Offer planned maintenance, hardware failure, communications loss, upstream diversion, and insufficient evidence. The choice is provisional, ungraded, and does not affect XP. | Continue to tool selection; allow revising the hypothesis later. |
 | 3. Choose a tool | For this first slice, offer one active lens: **Rune of Comparison / Evidence Cross-Check**. Explain that it compares claim categories, confidence notes, source references, and uncertainties. Other runes can remain future concepts. | Run the local fixture comparison. |
 | 4. Safe experiment result | Present the existing CaveReturn outcomes as **illustrative fixture results**, not live module execution or independent evidence about the cause. Show each outcome's status, indicator rationale, evidence sources, and uncertainty notes. | Continue to evidence review. |
 | 5. Evidence review | Let the player select relevant claim and source references. Show observations that support a reporting gap and the limits on conclusions about cause or water availability. | Continue when the player has selected evidence or chooses "not enough evidence." |
 | 6. Revise assessment | Show the initial hypothesis beside the selected evidence and ask the player to keep, revise, qualify, or withhold judgment. Do not mark the player's belief "correct" or "incorrect." | Continue to optional reflection. |
-| 7. Optional reflection | Prompt: "What evidence shifted your view?" or "What remains uncertain?" The player can skip. Saving uses the existing Cave-owned learning record; save errors are visible and do not advance progression. | Saved record or skip proceeds to the existing Cave flow. |
+| 7. Optional reflection | Ask what evidence shaped the player's view and what remains uncertain. State that reflection is optional, never scored, and not used to infer or diagnose anything about the player. The player can skip; saving uses the existing Cave-owned learning record. | Saved record or skip proceeds to the existing Cave flow; save errors are visible and do not advance progression. |
 | 8. Hall and TELE-TREE | The Hall Pattern and existing root/reflection/pattern prerequisites remain authoritative. The experiment itself does not award XP or grow a branch. | Existing Cave progression decides whether branch growth is available. |
 
 No live Bridge or simulation call occurs. The CaveReturn fixture is authored,
@@ -278,7 +281,8 @@ tests before implementing it.
   XP or being shamed for an initial hypothesis.
 - Reflection is optional, player-authored, and stored only by the existing
   local Cave checkpoint when explicitly saved; it is not sent to Bridge,
-  simulation modules, or an AI service.
+  simulation modules, or an AI service, and is not used to infer or diagnose
+  the player's beliefs or traits.
 - Completing the experiment alone grants no XP, quest completion, Hall
   fragment, TELE-TREE growth, or checkpoint mutation. Any later progression
   must use existing Cave-owned rules and be designed separately.

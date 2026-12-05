@@ -148,10 +148,12 @@ export function BasinEvidenceReview({
         <p className="basin-review__eyebrow">Guided investigation · local fixture</p>
         <h3>The Missing Reports: Basin Evidence Review</h3>
         <p>
-          Two fictional basin stations missed their reporting windows. A
-          maintenance notice came first; a rumor suggests an upstream
-          diversion. The fixture does not establish a cause or a change in
-          water availability.
+          Two fictional basin stations missed their reporting windows. One
+          source note claims a maintenance notice was published before the
+          reporting gap, but the fixture lacks the source payload and a
+          verifiable gap timestamp, so that sequence cannot be independently
+          checked. A rumor suggests an upstream diversion; the fixture does not
+          establish a cause or a change in water availability.
         </p>
         <p className="basin-review__note">
           Confidence values are fixture annotations, not calibrated
@@ -547,7 +549,8 @@ export function BasinEvidenceReview({
           </p>
           <p>
             What evidence shaped your view? What remains uncertain? Reflection
-            is optional and is never scored.
+            is optional, is never scored, and is not used to infer or diagnose
+            anything about you.
           </p>
           <label htmlFor="basin-review-reflection">
             Your reflection (saved only in this browser)

@@ -7,6 +7,7 @@ import {
   type BasinEvidenceReviewState,
   type BasinHypothesisId,
 } from "../scenario/basinEvidenceReview.ts";
+import { scenarioEventFixture } from "../scenario/scenarioContracts.ts";
 
 function act(
   state: BasinEvidenceReviewState,
@@ -49,6 +50,19 @@ function assess(
 }
 
 describe("Basin Evidence Review state", () => {
+  it("keeps fixture observations, rumor, and analysis in distinct categories", () => {
+    const categoryFor = (claimId: string) =>
+      scenarioEventFixture.claims.find((claim) => claim.claim_id === claimId)
+        ?.category;
+
+    assert.equal(
+      categoryFor("maintenance-was-scheduled"),
+      "reported_observation"
+    );
+    assert.equal(categoryFor("diversion-rumor"), "unverified_claim");
+    assert.equal(categoryFor("water-status-not-established"), "analysis");
+  });
+
   it("RS-01 allows a rumor hypothesis to be revised to insufficient evidence", () => {
     const state = prepareAssessment("upstream-diversion", "diversion-rumor");
     const result = assess(state, "withhold");

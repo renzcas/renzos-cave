@@ -111,8 +111,35 @@ async function progressToReflection(
   await basinReview
     .getByRole("button", { name: "Continue to the comparison rune" })
     .click();
+  await expect(
+    basinReview.getByRole("heading", { name: "The Rune of Comparison" })
+  ).toBeVisible();
+  await expect(basinReview).toContainText(
+    "This rune places the local records side by side. It cannot reveal a cause the records do not contain, and it does not call a live simulator."
+  );
   await basinReview.getByRole("button", { name: "Compare local records" }).click();
   await expect(trail.locator('[aria-current="step"]')).toContainText("Evidence");
+  await expect(
+    basinReview.getByRole("heading", { name: "Lay the records side by side" })
+  ).toBeVisible();
+  await expect(basinReview).toContainText(
+    "Starting hypothesis: Upstream diversion"
+  );
+  await expect(basinReview).toContainText(
+    "Fictional source claims and analysis"
+  );
+  await expect(
+    basinReview.getByTestId("basin-claim-maintenance-was-scheduled")
+  ).toContainText("reported observation");
+  await expect(
+    basinReview.getByTestId("basin-claim-water-status-not-established")
+  ).toContainText("analysis");
+  await expect(basinReview).toContainText(
+    "Illustrative fixture outcomes — not live simulation results"
+  );
+  await expect(basinReview).toContainText(
+    "A claim's category is not the same as your hypothesis."
+  );
   const notebook = basinReview.getByRole("region", {
     name: "Investigation notebook",
   });
@@ -139,6 +166,14 @@ async function progressToReflection(
   await basinReview
     .getByRole("button", { name: "Continue to reflection or skip" })
     .click();
+  const reflectionSection = basinReview.locator(
+    'section[aria-labelledby="basin-reflection-title"]'
+  );
+  await expect(reflectionSection).toContainText("Assessment:");
+  await expect(reflectionSection).toContainText("Current view:");
+  await expect(reflectionSection).toContainText(
+    "What evidence shaped your view? What remains uncertain? Reflection is optional, is never scored, and is not used to infer or diagnose anything about you."
+  );
 }
 
 test("saves the Basin reflection without changing Cave progression", async ({
@@ -156,6 +191,12 @@ test("saves the Basin reflection without changing Cave progression", async ({
   });
 
   const basinReview = await openReadyScenario(page);
+  await expect(basinReview).toContainText(
+    "One source note claims a maintenance notice was published before the reporting gap, but the fixture lacks the source payload and a verifiable gap timestamp, so that sequence cannot be independently checked."
+  );
+  await expect(basinReview).toContainText(
+    /Confidence values are fixture annotations, not calibrated probabilities/
+  );
   await basinReview
     .getByText("Open fictional source notes and evidence preview")
     .click();
@@ -221,6 +262,12 @@ test("saves the Basin reflection without changing Cave progression", async ({
   await page
     .getByText("Existing Scenario Reflection v1 (checkpointed progression)")
     .click();
+  const scenarioRoom = page.getByRole("region", {
+    name: "Scenario Evidence Chamber",
+  });
+  await expect(scenarioRoom).toContainText(
+    "not a verified reporting-gap time"
+  );
   const scenarioQuest = page
     .getByRole("region", { name: "Quest Journal" })
     .locator('[data-quest-id="scenario-evidence-review"]');

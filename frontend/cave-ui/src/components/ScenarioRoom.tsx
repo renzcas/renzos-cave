@@ -132,12 +132,14 @@ export function ScenarioRoom({
           <section aria-labelledby="scenario-event-title">
             <h3 id="scenario-event-title">Event: Basin Resilience</h3>
             <p>
-              Occurred{" "}
+              Fictional fixture reference time (not a verified reporting-gap
+              time):{" "}
               <time dateTime={scenarioEventFixture.occurred_at}>
                 {new Date(scenarioEventFixture.occurred_at).toLocaleString()}
               </time>
-              . Source notes were published later; this entire scenario is
-              fictional.
+              . The source-note publication times below are also fictional
+              fixture metadata and do not independently establish when the
+              reporting gap began.
             </p>
             <ul aria-label="Fictional source notes">
               {scenarioEventFixture.provenance.sources.map((source) => (
