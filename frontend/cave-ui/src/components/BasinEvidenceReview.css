@@ -1,0 +1,227 @@
+.basin-review {
+  margin: 16px 0;
+  padding: 18px;
+  border: 1px solid #6d5aa8;
+  border-radius: 12px;
+  background: #f7f5ff;
+  color: #242033;
+}
+
+.basin-review h3,
+.basin-review h4,
+.basin-review h5,
+.basin-review h6 {
+  margin: 0 0 8px;
+}
+
+.basin-review p {
+  line-height: 1.5;
+}
+
+.basin-review__header {
+  max-width: 72ch;
+}
+
+.basin-review__trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.basin-review__trail-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid #c5bed8;
+  border-radius: 8px;
+  background: #fff;
+  color: #514078;
+}
+
+.basin-review__trail-step small {
+  font-size: 0.75rem;
+}
+
+.basin-review__trail-step--current {
+  border-color: #4d3b86;
+  background: #4d3b86;
+  color: #fff;
+}
+
+.basin-review__trail-step--visited {
+  border-color: #8b7ab1;
+  background: #ece8f8;
+}
+
+.basin-review__eyebrow,
+.basin-review__category {
+  color: #514078;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.basin-review__note {
+  color: #544f64;
+  font-size: 0.92rem;
+}
+
+.basin-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.basin-review button,
+.basin-review select,
+.basin-review textarea {
+  font: inherit;
+}
+
+.basin-review button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #4d3b86;
+  border-radius: 7px;
+  background: #4d3b86;
+  color: #fff;
+  cursor: pointer;
+}
+
+.basin-review button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.basin-review .basin-review__secondary {
+  background: transparent;
+  color: #3e315f;
+}
+
+.basin-review button:focus-visible,
+.basin-review input:focus-visible,
+.basin-review select:focus-visible,
+.basin-review textarea:focus-visible {
+  outline: 3px solid #c2410c;
+  outline-offset: 2px;
+}
+
+.basin-review__choices {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #c5bed8;
+  border-radius: 8px;
+}
+
+.basin-review__choices label,
+.basin-review__source-notes label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.basin-review__choices input,
+.basin-review__source-notes input {
+  margin-top: 4px;
+}
+
+.basin-review__claims {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+}
+
+.basin-review__claim,
+.basin-review__outcomes article {
+  padding: 12px;
+  border: 1px solid #d5cfe3;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.basin-review__source-notes {
+  padding-top: 8px;
+  border-top: 1px solid #e6e1ef;
+}
+
+.basin-review__outcomes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.basin-review__outcomes > h5 {
+  grid-column: 1 / -1;
+}
+
+.basin-review__selected-evidence {
+  padding: 12px 12px 12px 32px;
+  border-left: 3px solid #8068b5;
+  background: #fff;
+}
+
+.basin-review__notebook {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid #b8add2;
+  border-left: 4px solid #8068b5;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.basin-review__notebook p {
+  margin: 6px 0;
+}
+
+.basin-review__notebook ul {
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+
+.basin-review__revision {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.basin-review__revision select,
+.basin-review textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #9388ab;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+}
+
+.basin-review textarea {
+  display: block;
+  margin-top: 6px;
+  resize: vertical;
+}
+
+.basin-review__error {
+  padding: 10px;
+  border-left: 3px solid #b91c1c;
+  background: #fff1f2;
+  color: #7f1d1d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .basin-review *,
+  .basin-review *::before,
+  .basin-review *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

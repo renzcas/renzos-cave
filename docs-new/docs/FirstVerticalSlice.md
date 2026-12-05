@@ -1,6 +1,7 @@
 # First Playable Vertical Slice
 
-**Status:** implementation draft
+**Status:** Verified for the local fixture-based browser health path;
+broader slice acceptance verification remains incomplete.
 **Goal:** a new player completes one short, understandable journey without using
 developer controls or relying on a live Hub API.
 
@@ -114,13 +115,49 @@ a visible notice and falls back to validated legacy quest progress.
    completion, checkpoint restoration, and no fatal page or JavaScript console
    errors. The optional Hub telemetry feed may remain unavailable.
 
+## Final verification note: local browser path
+
+Two earlier `npm run test:health` runs passed: one test in approximately
+1.8 minutes, followed by one test in approximately 2.5 minutes. The test
+reaches the Reflection Branch, checks its visible Quest Journal status and
+the message in the expanded Scenario Room disclosure, and checks the branch
+status and message after reload.
+
+One earlier Shadow Wall timeout was traced to a test locator expecting
+`Shadow` after puzzle completion changed the target label to `Bird`. The
+locator now accepts either label and checks chamber completion; it does not
+explicitly assert the label transition itself. Earlier runs reached the
+Reflection Branch but exposed an assertion against a collapsed disclosure;
+the test now opens it as well as checking the visible quest status.
+
+The health test checks the WebGL canvas and earlier Cave progression, then
+hides the 3D view for the later Hall, Basin, and reflection steps. Major route actions
+use accessible UI controls, so these passes do not establish a complete
+proximity-and-keyboard-only 3D traversal or every acceptance criterion above.
+The optional Hub `/api/world/v1/current` endpoint returned HTTP 502 and is
+outside this local Cave health gate.
+
+Subsequent isolated checkpoint verification encountered three full-health
+timeouts on the Ancient Tablet and TELE-TREE controls. After the later
+offscreen-rendering change, a refreshed source-isolated candidate passed the
+health journey twice, along with the focused Basin and viewport checks.
+The cause of the observed frame stalls remains unknown; the locator fix does
+not explain those later timeouts. Shared-file approval and broader acceptance
+remain open. See the
+[Basin test plan](../vertical-slices/basin-evidence-adventure-v1-test-plan.md).
+
+Other recorded checks: `npm run test:unit` passed 88 tests, the focused Basin
+browser tests passed 2/2, and `npm run build` passed with the existing Vite
+large-chunk warning.
+
 ## Character asset decision
 
 The inventory found these candidate files in the active Cave UI:
 
 - [Axehorn Brute GLB](../../frontend/cave-ui/src/assets/Meshy_AI_Axehorn_Brute_1022154537_texture.glb)
 - [Emberblade Warrior GLB](<../../frontend/cave-ui/src/assets/Meshy_AI_Emberblade_Warrior_St_1022153558_texture (2).glb>)
-- A separate [`Trog.blend`](<C:/Users/rjcas/OneDrive/Documents/Trog.blend>) source exists, but it is not a browser-ready GLB.
+- A separate local `Trog.blend` source was inventoried outside the repository;
+  it is not a browser-ready GLB or part of this candidate.
 
 The inventory also found backup/download copies. The active project contains
 two Axehorn files with identical SHA-256 hashes, so treat them as one model,

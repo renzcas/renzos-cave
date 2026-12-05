@@ -40,9 +40,30 @@ displayed snapshot timestamp and Hub connection status.
 Quest definitions live in `src/quests/quests.yaml`. The catalog validates its
 IDs, prerequisites, completion events, and dependency cycles before rendering.
 Golden Bough, Shadow Wall, and Warm Waters are wired to existing Cave actions;
-the remaining quests stay visibly planned until their regions are implemented.
-Quest rewards are relics and learning milestones, not extra XP. Completed quest
-IDs are saved in browser storage.
+Scenario Evidence Review and Reflection Branch are wired to the local
+Scenario Room and TELE-TREE flow. Other unavailable regions stay visibly
+planned until implemented. Quest rewards are relics and learning milestones,
+not extra XP. Completed quest IDs are saved in browser storage.
+
+## ScenarioEvent and Reflection Branch
+
+The Cave includes a fictional, fixture-backed Scenario Room. It lets players
+review dated source notes, distinguish evidence from an unverified claim, and
+save a private reflection. The sample `ScenarioEvent` and `CaveReturn`
+contracts are documented in the sibling `Renzoverse-Bridge` repository; the
+Cave currently uses a local fixture mirror, not a Bridge runtime connection.
+No live feeds or WW3 College, BIG_ANIMAL, or Renzo-Hacker-Lab adapters are
+connected.
+
+The route is additive to the existing Phase 1 root-tree progression:
+Phase 1 TELE-TREE root → Scenario Evidence Review → Hall of Echoes Pattern →
+Reflection Branch. Branch growth requires the root, saved reflection, and Hall
+Pattern; replays do not duplicate the branch or its XP. The reflection and
+branch provenance are stored in the Cave checkpoint (v4), which migrates
+existing v1–v3 checkpoints. Bridge contracts do not carry player reflection,
+quest completion, XP, or checkpoint state.
+See the [Scenario Reflection v1 milestone](../../docs-new/vertical-slices/scenario-reflection-v1.md)
+for recorded validation, suggested edge cases, and the proposed next slice.
 
 ## Cave health check
 

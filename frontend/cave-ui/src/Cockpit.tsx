@@ -16,6 +16,7 @@ import {
   enterLevelOneEntrance,
   enterPhase1Cave,
   growFirstTeleTree,
+  growTeleTreeBranch,
   isPhase2Unlocked,
   observeShadowWall,
   recoverFirstChamberRelic,
@@ -41,6 +42,7 @@ import WarmWatersHub from "./components/WarmWatersHub";
 import { QuestJournal } from "./components/QuestJournal";
 import { AvatarComparison } from "./components/AvatarComparison";
 import { HallOfEchoes } from "./components/HallOfEchoes";
+import { ScenarioRoom } from "./components/ScenarioRoom";
 import { quests } from "./quests/questDefinitions";
 import { completeQuestForEvent } from "./quests/questCatalog";
 import {
@@ -49,6 +51,16 @@ import {
   type QuestProgressState,
   type QuestProgressStorage,
 } from "./quests/questProgress";
+import {
+  caveReturnFixture,
+  isRecordForScenarioFixture,
+  scenarioEventFixture,
+  type ScenarioLearningRecord,
+} from "./scenario/scenarioContracts";
+import {
+  parseScenarioLearningRecord,
+  type ScenarioReflectionSaveMode,
+} from "./scenario/scenarioLearning";
 
 const ANCIENT_TABLET_INSCRIPTION =
   "Before Atlantis came another kingdom. Before Lemuria came another memory. Before Hyperborea came another dream. The Cave remembers what the world forgets.";
@@ -64,6 +76,9 @@ function getCheckpointMessage(state: Phase1State): string {
     return "Checkpoint restored. The First Civilization Fragment is recorded in your Quest Journal.";
   }
   if (state.teleTreeBranches.length > 0) {
+    if (state.teleTreeBranches.some((branch) => branch.id === "reflection")) {
+      return "Checkpoint restored. The Reflection Branch is recorded in the TELE-TREE.";
+    }
     return "Checkpoint restored. The TELE-TREE is awake; continue into Warm Waters.";
   }
   if (state.shadowWallChallengeCompleted) {
@@ -88,6 +103,10 @@ export default function Cockpit() {
   const [restoredCheckpoint] = useState(() =>
     loadPhase1Checkpoint(questStorageRef.current, quests)
   );
+  const [scenarioLearningRecord, setScenarioLearningRecord] =
+    useState<ScenarioLearningRecord | null>(
+      restoredCheckpoint.scenarioLearningRecord ?? null
+    );
   const questProgressRef = useRef<QuestProgressState | null>(null);
   const [questProgress, setQuestProgress] = useState<QuestProgressState>(() => {
     const loaded = {
@@ -131,6 +150,7 @@ export default function Cockpit() {
     playerPosition: restoredCheckpoint.playerPosition,
     xp: restoredCheckpoint.xp,
     hallOfEchoes,
+    scenarioLearningRecord,
   });
   checkpointRef.current = {
     phase1State,
@@ -139,6 +159,7 @@ export default function Cockpit() {
     playerPosition,
     xp,
     hallOfEchoes,
+    scenarioLearningRecord,
   };
 
   const handlePlayerPositionChange = useCallback((position: PlayerPosition) => {
@@ -158,7 +179,8 @@ export default function Cockpit() {
           ...checkpointRef.current,
           playerPosition: playerPositionRef.current,
         },
-        quests
+        quests,
+        { completeScenarioQuestFromRecord: false }
       );
       if (notice) {
         setQuestProgress((previous) => {
@@ -183,8 +205,10 @@ export default function Cockpit() {
         playerPosition,
         xp,
         hallOfEchoes,
+        scenarioLearningRecord,
       },
-      quests
+      quests,
+      { completeScenarioQuestFromRecord: false }
     );
     if (notice) {
       setQuestProgress((previous) => {
@@ -201,6 +225,7 @@ export default function Cockpit() {
     playerPosition,
     xp,
     hallOfEchoes,
+    scenarioLearningRecord,
   ]);
 
   const visibleChambers = getVisibleChambers(caveState.chamberMode);
@@ -217,6 +242,31 @@ export default function Cockpit() {
 
   const teleTreeLevel = phase1State.teleTreeBranches.length;
   const phase2Ready = isPhase2Unlocked(teleTreeLevel);
+  const teleTreeRootExists = phase1State.teleTreeBranches.some(
+    (branch) => branch.id === "root-belief-branch"
+  );
+  const scenarioReviewCompleted =
+    questProgress.completedQuestIds.includes("scenario-evidence-review") &&
+    isRecordForScenarioFixture(scenarioLearningRecord);
+  const reflectionBranchGrown = phase1State.teleTreeBranches.some(
+    (branch) => branch.id === "reflection"
+  );
+  const hallPatternRecorded =
+    hallOfEchoes.recordedFragments.includes("pattern");
+  const canGrowReflectionBranch =
+    teleTreeRootExists &&
+    scenarioReviewCompleted &&
+    hallPatternRecorded &&
+    !reflectionBranchGrown;
+  const reflectionBranchBlockReason = reflectionBranchGrown
+    ? null
+    : !teleTreeRootExists
+      ? "Grow the Phase 1 TELE-TREE root before starting this extension."
+      : !scenarioReviewCompleted
+        ? "Complete the fictional evidence check and save your reflection first."
+        : !hallPatternRecorded
+          ? "Complete Pattern Echo in the Hall of Echoes first."
+          : null;
 
   const handleQuestEvent = useCallback((event: string) => {
     const current = questProgressRef.current;
@@ -261,6 +311,213 @@ export default function Cockpit() {
       setXp((previous) => previous + result.xpReward);
     }
   }, [hallOfEchoes]);
+
+  const handleRecordPattern = useCallback(() => {
+    const result = recordHallOfEchoFragment(hallOfEchoes, "pattern");
+    if (!result.newlyRecorded) return;
+
+    setHallOfEchoes(result.state);
+    setPhase1Message("Echo Fragment III recorded — 3/3 Echo Fragments.");
+    if (result.xpReward > 0) {
+      setXp((previous) => previous + result.xpReward);
+    }
+  }, [hallOfEchoes]);
+
+  const handleSaveScenarioReflection = useCallback(
+    (
+      selectedClaimId: string,
+      reflection: string,
+      mode: ScenarioReflectionSaveMode = "complete-quest"
+    ): boolean => {
+      const current = questProgressRef.current;
+      const candidateId = caveReturnFixture.cave_guidance.quest_candidate_id;
+      const candidateQuest = quests.find((quest) => quest.id === candidateId);
+      const completesQuest = mode === "complete-quest";
+      const expectedClaim = scenarioEventFixture.claims.find(
+        (claim) =>
+          claim.claim_id === selectedClaimId &&
+          claim.category === "unverified_claim"
+      );
+      if (
+        !current ||
+        (completesQuest &&
+          (!candidateQuest ||
+            candidateQuest.implementation !== "playable" ||
+            !candidateQuest.completionEvent)) ||
+        !expectedClaim ||
+        !phase1State.teleTreeBranches.some(
+          (branch) => branch.id === "root-belief-branch"
+        ) ||
+        !reflection.trim() ||
+        reflection.trim().length > 2000
+      ) {
+        setPhase1Message(
+          "Reflection was not recorded: the local scenario, evidence, quest, or Phase 1 prerequisites are invalid."
+        );
+        return false;
+      }
+
+      const record = parseScenarioLearningRecord({
+        schemaVersion: "1.0.0",
+        eventId: scenarioEventFixture.event_id,
+        questId: candidateId,
+        selectedClaimId,
+        promptId: caveReturnFixture.cave_guidance.reflection_prompt.prompt_id,
+        savedAt: new Date().toISOString(),
+        reflection,
+      });
+      if (!isRecordForScenarioFixture(record)) {
+        setPhase1Message("Reflection was not recorded because its evidence link is invalid.");
+        return false;
+      }
+
+      const completion =
+        completesQuest && candidateQuest?.completionEvent
+          ? completeQuestForEvent(
+              quests,
+              current.completedQuestIds,
+              candidateQuest.completionEvent
+            )
+          : undefined;
+      const alreadyCompleted = current.completedQuestIds.includes(candidateId);
+      if (
+        completesQuest &&
+        !completion?.newlyCompleted &&
+        !alreadyCompleted
+      ) {
+        setPhase1Message(
+          "Reflection was not recorded because the Scenario Evidence Review quest is still locked."
+        );
+        return false;
+      }
+      const completedQuestIds = completion?.newlyCompleted
+        ? completion.completedIds
+        : current.completedQuestIds;
+      const saveNotice = savePhase1Checkpoint(
+        questStorageRef.current,
+        {
+          phase1State,
+          caveState,
+          completedQuestIds,
+          playerPosition,
+          xp,
+          hallOfEchoes,
+          scenarioLearningRecord: record,
+        },
+        quests,
+        { completeScenarioQuestFromRecord: completesQuest }
+      );
+      if (saveNotice) {
+        setPhase1Message(saveNotice);
+        return false;
+      }
+
+      setScenarioLearningRecord(record);
+      if (completion?.newlyCompleted) {
+        const next: QuestProgressState = {
+          completedQuestIds,
+          notice: saveQuestProgress(
+            questStorageRef.current,
+            completedQuestIds
+          ),
+        };
+        questProgressRef.current = next;
+        setQuestProgress(next);
+      }
+      setPhase1Message(
+        completesQuest
+          ? "Scenario reflection saved to the local Cave checkpoint. The simulation fixtures receive no player-written text."
+          : "Scenario reflection saved to the local Cave checkpoint. This review did not advance XP, quest, Hall, or TELE-TREE state."
+      );
+      return true;
+    },
+    [caveState, hallOfEchoes, phase1State, playerPosition, xp]
+  );
+
+  const handleGrowReflectionBranch = useCallback((): boolean => {
+    const record = isRecordForScenarioFixture(scenarioLearningRecord)
+      ? scenarioLearningRecord
+      : null;
+    const rootExists = phase1State.teleTreeBranches.some(
+      (branch) => branch.id === "root-belief-branch"
+    );
+    const reflectionCompleted =
+      record !== null &&
+      questProgress.completedQuestIds.includes("scenario-evidence-review");
+    const hallPatternRecorded =
+      hallOfEchoes.recordedFragments.includes("pattern");
+    const result = growTeleTreeBranch(
+      phase1State,
+      {
+        branchId: "reflection",
+        source: "scenario-event",
+        scenarioId: scenarioEventFixture.event_id,
+        reflectionId: caveReturnFixture.cave_guidance.reflection_prompt.prompt_id,
+        patternRef: "hall-of-echoes.pattern",
+        createdAt: new Date().toISOString(),
+      },
+      { reflectionCompleted, hallPatternRecorded }
+    );
+    if (!result.success) {
+      const messages = {
+        ROOT_NOT_UNLOCKED: "Grow the Phase 1 TELE-TREE root before adding a branch.",
+        REFLECTION_NOT_COMPLETE: "Save the Scenario Evidence Review reflection first.",
+        PATTERN_NOT_RECORDED: "Record the Hall of Echoes Pattern Fragment first.",
+        BRANCH_ALREADY_EXISTS: "The Reflection Branch is already part of the TELE-TREE.",
+        INVALID_REQUEST: "The Reflection Branch request is invalid.",
+      } as const;
+      setPhase1Message(
+        result.reason
+          ? messages[result.reason]
+          : "Reflection Branch growth was blocked."
+      );
+      return false;
+    }
+
+    if (!result.newlyCreated) {
+      handleQuestEvent("reflection-branch-grown");
+      setPhase1Message("The Reflection Branch is already part of the TELE-TREE.");
+      return true;
+    }
+
+    const nextXp = xp + 50;
+    const nextCaveState = syncPhase1ToChamberState(caveState, result.state);
+    const saveNotice = savePhase1Checkpoint(
+      questStorageRef.current,
+      {
+        phase1State: result.state,
+        caveState: nextCaveState,
+        completedQuestIds: questProgress.completedQuestIds,
+        playerPosition,
+        xp: nextXp,
+        hallOfEchoes,
+        scenarioLearningRecord,
+      },
+      quests
+    );
+    if (saveNotice) {
+      setPhase1Message(saveNotice);
+      return false;
+    }
+
+    setPhase1State(result.state);
+    setCaveState(nextCaveState);
+    setXp(nextXp);
+    setPhase1Message(
+      "Reflection Branch grown. Evidence, uncertainty, and the Hall Pattern are recorded in the TELE-TREE."
+    );
+    handleQuestEvent("reflection-branch-grown");
+    return true;
+  }, [
+    caveState,
+    hallOfEchoes,
+    handleQuestEvent,
+    phase1State,
+    playerPosition,
+    questProgress.completedQuestIds,
+    scenarioLearningRecord,
+    xp,
+  ]);
 
   const applyPhase1Transition = useCallback((
     nextPhase1: Phase1State,
@@ -542,13 +799,8 @@ export default function Cockpit() {
         notice={questProgress.notice}
         hallOfEchoes={hallOfEchoes}
         hallUnlocked={phase1State.firstChamberRelicRecovered}
-      />
-
-      <HallOfEchoes
-        state={hallOfEchoes}
-        unlocked={phase1State.firstChamberRelicRecovered}
-        onRecordObservation={handleRecordObservation}
-        onRecordMemory={handleRecordMemory}
+        scenarioUnlocked={teleTreeRootExists}
+        hallPatternRecorded={hallPatternRecorded}
       />
 
       <section
@@ -591,6 +843,29 @@ export default function Cockpit() {
             <p>Enter the Cave to access Chamber 001.</p>
           ))}
       </section>
+
+      <ScenarioRoom
+        unlocked={teleTreeRootExists}
+        savedRecord={
+          isRecordForScenarioFixture(scenarioLearningRecord)
+            ? scenarioLearningRecord
+            : null
+        }
+        questCompleted={scenarioReviewCompleted}
+        branchGrown={reflectionBranchGrown}
+        canGrowBranch={canGrowReflectionBranch}
+        branchBlockReason={reflectionBranchBlockReason}
+        onSaveReflection={handleSaveScenarioReflection}
+        onGrowBranch={handleGrowReflectionBranch}
+      />
+
+      <HallOfEchoes
+        state={hallOfEchoes}
+        unlocked={phase1State.firstChamberRelicRecovered}
+        onRecordObservation={handleRecordObservation}
+        onRecordMemory={handleRecordMemory}
+        onRecordPattern={handleRecordPattern}
+      />
 
       <section
         aria-label="Chamber and Character Bar"

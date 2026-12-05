@@ -15,6 +15,7 @@ import {
   enterPhase1Cave,
   HALL_OF_ECHOES_FRAGMENT_IDS,
   growFirstTeleTree,
+  growTeleTreeBranch,
   observeShadowWall,
   recordHallOfEchoFragment,
   recoverFirstChamberRelic,
@@ -32,7 +33,8 @@ import type { QuestProgressStorage } from "../quests/questProgress.ts";
 const quests = parseQuestCatalog(
   readFileSync(new URL("../quests/quests.yaml", import.meta.url), "utf8")
 );
-const checkpointKey = "renzos-cave.phase1-checkpoint.v3";
+const checkpointKey = "renzos-cave.phase1-checkpoint.v4";
+const versionThreeCheckpointKey = "renzos-cave.phase1-checkpoint.v3";
 const versionTwoCheckpointKey = "renzos-cave.phase1-checkpoint.v2";
 const versionOneCheckpointKey = "renzos-cave.phase1-checkpoint.v1";
 const legacyQuestKey = "renzos-cave.quest-progress.v1";
@@ -100,6 +102,217 @@ test("saves and restores world, quest, relic, XP, and player state", () => {
   assert.equal(restored.hallOfEchoes.civilizationFragmentII, true);
   assert.equal(restored.hallOfEchoes.xpAwarded, true);
   assert.equal(restored.notice, null);
+});
+
+test("saves and restores the scenario reflection and its TELE-TREE branch", () => {
+  const { storage } = createStorage();
+  const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;
+  const hallOfEchoes = HALL_OF_ECHOES_FRAGMENT_IDS.reduce(
+    (state, fragment) => recordHallOfEchoFragment(state, fragment).state,
+    createHallOfEchoesState()
+  );
+  const scenarioLearningRecord = {
+    schemaVersion: "1.0.0" as const,
+    eventId: "evt-basin-resilience-01",
+    questId: "scenario-evidence-review",
+    selectedClaimId: "diversion-rumor",
+    promptId: "separate-evidence-from-inference",
+    savedAt: "2026-12-03T00:30:00Z",
+    reflection:
+      "The reports support missed telemetry and scheduled maintenance; the diversion remains unverified.",
+  };
+  const growth = growTeleTreeBranch(
+    phase1State,
+    {
+      branchId: "reflection",
+      source: "scenario-event",
+      scenarioId: scenarioLearningRecord.eventId,
+      reflectionId: scenarioLearningRecord.promptId,
+      patternRef: "hall-of-echoes.pattern",
+      createdAt: scenarioLearningRecord.savedAt,
+    },
+    { reflectionCompleted: true, hallPatternRecorded: true }
+  );
+  assert.equal(growth.success, true);
+
+  const checkpoint = {
+    phase1State: growth.state,
+    caveState: syncPhase1ToChamberState(initialCaveState, growth.state),
+    completedQuestIds: [
+      "golden-bough",
+      "shadow-wall",
+      "warm-waters",
+      "first-chamber-relic",
+    ],
+    playerPosition: { x: 4.5, z: -2.25 },
+    xp: 500,
+    hallOfEchoes,
+    scenarioLearningRecord,
+  };
+
+  assert.equal(savePhase1Checkpoint(storage, checkpoint, quests), null);
+  const reflectionWithoutRoot = {
+    ...checkpoint,
+    phase1State: {
+      ...growth.state,
+      teleTreeBranches: growth.state.teleTreeBranches.filter(
+        (branch) => branch.id !== "root-belief-branch"
+      ),
+    },
+  };
+  assert.match(
+    savePhase1Checkpoint(storage, reflectionWithoutRoot, quests) ?? "",
+    /Reflection Branch prerequisites are missing/
+  );
+  const restored = loadPhase1Checkpoint(storage, quests);
+  const replay = growTeleTreeBranch(
+    restored.phase1State,
+    {
+      branchId: "reflection",
+      source: "scenario-event",
+      scenarioId: scenarioLearningRecord.eventId,
+      reflectionId: scenarioLearningRecord.promptId,
+      patternRef: "hall-of-echoes.pattern",
+      createdAt: scenarioLearningRecord.savedAt,
+    },
+    { reflectionCompleted: true, hallPatternRecorded: true }
+  );
+
+  assert.deepEqual(restored.scenarioLearningRecord, scenarioLearningRecord);
+  assert.deepEqual(restored.phase1State.teleTreeBranches, growth.state.teleTreeBranches);
+  assert.equal(replay.success, true);
+  assert.equal(replay.newlyCreated, false);
+  assert.equal(replay.state.teleTreeBranches.length, 2);
+  assert.deepEqual(restored.completedQuestIds, [
+    "golden-bough",
+    "shadow-wall",
+    "warm-waters",
+    "first-chamber-relic",
+    "scenario-evidence-review",
+    "reflection-branch",
+  ]);
+  assert.equal(restored.xp, checkpoint.xp);
+  assert.equal(restored.notice, null);
+});
+
+test("persists a record-only reflection without completing its quest", () => {
+  const { storage } = createStorage();
+  const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;
+  const hallOfEchoes = HALL_OF_ECHOES_FRAGMENT_IDS.reduce(
+    (state, fragment) => recordHallOfEchoFragment(state, fragment).state,
+    createHallOfEchoesState()
+  );
+  const scenarioLearningRecord = {
+    schemaVersion: "1.0.0" as const,
+    eventId: "evt-basin-resilience-01",
+    questId: "scenario-evidence-review",
+    selectedClaimId: "diversion-rumor",
+    promptId: "separate-evidence-from-inference",
+    savedAt: "2026-12-03T00:30:00Z",
+    reflection: "The cause remains uncertain.",
+  };
+  const completedQuestIds = [
+    "golden-bough",
+    "shadow-wall",
+    "warm-waters",
+    "first-chamber-relic",
+  ];
+  const checkpoint = {
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds,
+    playerPosition: { x: 4.5, z: -2.25 },
+    xp: 500,
+    hallOfEchoes,
+    scenarioLearningRecord,
+  };
+
+  assert.equal(
+    savePhase1Checkpoint(storage, checkpoint, quests, {
+      completeScenarioQuestFromRecord: false,
+    }),
+    null
+  );
+  const restored = loadPhase1Checkpoint(storage, quests);
+
+  assert.deepEqual(restored.scenarioLearningRecord, scenarioLearningRecord);
+  assert.deepEqual(restored.completedQuestIds, completedQuestIds);
+  assert.equal(restored.phase1State.teleTreeBranches.length, 1);
+  assert.equal(restored.xp, checkpoint.xp);
+});
+
+test("orphaned_branch_is_rejected_without_discarding_valid_progress", () => {
+  const { storage, values } = createStorage();
+  const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;
+  const hallOfEchoes = HALL_OF_ECHOES_FRAGMENT_IDS.reduce(
+    (state, fragment) => recordHallOfEchoFragment(state, fragment).state,
+    createHallOfEchoesState()
+  );
+  const scenarioLearningRecord = {
+    schemaVersion: "1.0.0" as const,
+    eventId: "evt-basin-resilience-01",
+    questId: "scenario-evidence-review",
+    selectedClaimId: "diversion-rumor",
+    promptId: "separate-evidence-from-inference",
+    savedAt: "2026-12-03T00:30:00Z",
+    reflection: "The cause remains uncertain.",
+  };
+  const growth = growTeleTreeBranch(
+    phase1State,
+    {
+      branchId: "reflection",
+      source: "scenario-event",
+      scenarioId: scenarioLearningRecord.eventId,
+      reflectionId: scenarioLearningRecord.promptId,
+      patternRef: "hall-of-echoes.pattern",
+      createdAt: scenarioLearningRecord.savedAt,
+    },
+    { reflectionCompleted: true, hallPatternRecorded: true }
+  );
+  assert.equal(growth.success, true);
+
+  const checkpoint = {
+    phase1State: growth.state,
+    caveState: syncPhase1ToChamberState(initialCaveState, growth.state),
+    completedQuestIds: [
+      "golden-bough",
+      "shadow-wall",
+      "warm-waters",
+      "first-chamber-relic",
+    ],
+    playerPosition: { x: 4.5, z: -2.25 },
+    xp: 500,
+    hallOfEchoes,
+    scenarioLearningRecord,
+  };
+  assert.equal(savePhase1Checkpoint(storage, checkpoint, quests), null);
+
+  const serialized = values.get(checkpointKey);
+  assert.ok(serialized);
+  const malformed = JSON.parse(serialized) as {
+    phase1State: { teleTreeBranches: Array<{ id: string }> };
+  };
+  malformed.phase1State.teleTreeBranches =
+    malformed.phase1State.teleTreeBranches.filter(
+      (branch) => branch.id !== "root-belief-branch"
+    );
+  storage.setItem(checkpointKey, JSON.stringify(malformed));
+
+  const restored = loadPhase1Checkpoint(storage, quests);
+  const branchIds = restored.phase1State.teleTreeBranches.map(
+    (branch) => branch.id
+  );
+  assert.ok(branchIds.includes("root-belief-branch"));
+  assert.equal(branchIds.includes("reflection"), false);
+  assert.equal(restored.phase1State.firstChamberRelicRecovered, true);
+  assert.ok(restored.completedQuestIds.includes("first-chamber-relic"));
+  assert.equal(
+    restored.completedQuestIds.includes("scenario-evidence-review"),
+    false
+  );
+  assert.equal(restored.completedQuestIds.includes("reflection-branch"), false);
+  assert.equal(restored.xp, 450);
+  assert.deepEqual(restored.scenarioLearningRecord, scenarioLearningRecord);
 });
 
 test("records Hall fragments and grants the Civilization Fragment II XP once", () => {
@@ -235,7 +448,7 @@ test("persists Fragment II progress and its lore without awarding XP", () => {
   assert.equal(repeated.xpReward, 0);
 });
 
-test("migrates a version 1 checkpoint to the version 3 state shape", () => {
+test("migrates a version 1 checkpoint to the version 4 state shape", () => {
   const { storage, values } = createStorage();
   const phase1State = createLevelOneState();
   const { firstChamberRelicRecovered: _unused, ...versionOnePhase } =
@@ -284,6 +497,38 @@ test("migrates a version 2 checkpoint while preserving progress and initializing
   assert.equal(restored.xp, versionTwoCheckpoint.xp);
   assert.deepEqual(restored.completedQuestIds, versionTwoCheckpoint.completedQuestIds);
   assert.deepEqual(restored.hallOfEchoes, createHallOfEchoesState());
+  assert.equal(restored.notice, null);
+});
+
+test("migrates a version 3 checkpoint with its Hall progress intact", () => {
+  const { storage, values } = createStorage();
+  const phase1State = recoverFirstChamberRelic(createLevelOneState()).state;
+  const versionThreeCheckpoint = {
+    version: 3,
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds: [
+      "golden-bough",
+      "shadow-wall",
+      "warm-waters",
+      "first-chamber-relic",
+    ],
+    playerPosition: { x: 6, z: -8 },
+    xp: 450,
+    hallOfEchoes: createHallOfEchoesState(),
+  };
+  values.set(
+    versionThreeCheckpointKey,
+    JSON.stringify(versionThreeCheckpoint)
+  );
+
+  const restored = loadPhase1Checkpoint(storage, quests);
+
+  assert.deepEqual(restored.phase1State, phase1State);
+  assert.deepEqual(restored.playerPosition, versionThreeCheckpoint.playerPosition);
+  assert.equal(restored.xp, versionThreeCheckpoint.xp);
+  assert.deepEqual(restored.hallOfEchoes, createHallOfEchoesState());
+  assert.equal(restored.scenarioLearningRecord, null);
   assert.equal(restored.notice, null);
 });
 

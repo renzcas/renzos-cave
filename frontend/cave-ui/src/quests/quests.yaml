@@ -48,6 +48,28 @@
     - warm-waters
   completionEvent: first-chamber-relic-recovered
 
+- id: scenario-evidence-review
+  title: The Basin Evidence Review
+  region: Shadow Wall
+  implementation: playable
+  objective: Compare the fictional source notes, identify the unverified claim, and record a reflection.
+  learning: Separate reported observations from claims and preserve uncertainty.
+  reward: Evidence Chronicle
+  prerequisites:
+    - shadow-wall
+  completionEvent: scenario-reflection-saved
+
+- id: reflection-branch
+  title: The Reflection Branch
+  region: TELE-TREE
+  implementation: playable
+  objective: Complete the scenario reflection and Hall Pattern, then grow the Reflection Branch.
+  learning: Connect evidence, uncertainty, memory, and pattern without treating simulation as fact.
+  reward: Reflection Branch
+  prerequisites:
+    - scenario-evidence-review
+  completionEvent: reflection-branch-grown
+
 - id: forgotten-forest
   title: The Forgotten Forest
   region: Forgotten Forest

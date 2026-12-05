@@ -117,6 +117,11 @@ export class CaveWorldScene {
     this._buildCoreProps();
     this.applyState(this.state);
     this._bindResize();
+    this.viewportVisible = false;
+    this.viewportObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) this.viewportVisible = entry.isIntersecting;
+    });
+    this.viewportObserver.observe(this.containerEl);
     this._animate();
   }
 
@@ -1394,7 +1399,7 @@ export class CaveWorldScene {
     this.goldenBough.rotation.y = elapsed * (this.state.goldenBoughClaimed ? 1.8 : 0.6);
     this.controls.update();
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.viewportVisible) this.renderer.render(this.scene, this.camera);
   }
 
   _handleResize = () => {
@@ -1412,6 +1417,7 @@ export class CaveWorldScene {
 
   dispose() {
     this.disposed = true;
+    this.viewportObserver.disconnect();
     window.removeEventListener("resize", this._handleResize);
     this.renderer.domElement.removeEventListener("pointerdown", this._focusCanvas);
     this.renderer.domElement.removeEventListener("keydown", this._handleCanvasKeyDown);

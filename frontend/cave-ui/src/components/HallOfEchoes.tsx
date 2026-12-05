@@ -7,29 +7,35 @@ interface HallOfEchoesProps {
   unlocked: boolean;
   onRecordObservation: () => void;
   onRecordMemory: () => void;
+  onRecordPattern: () => void;
 }
 
 const OBSERVATION_LORE = "The first kingdom watched the stars.";
 const MEMORY_LORE = "The second kingdom recorded what the first forgot.";
+const PATTERN_LORE = "The third kingdom mistook memory for wisdom.";
 const MEMORY_SEQUENCE = ["blue", "blue", "gold"] as const;
 type MemoryEchoChoice = (typeof MEMORY_SEQUENCE)[number];
+type PatternEchoChoice = "open-ring" | "closed-ring" | "reflected-crescent";
 
 export function HallOfEchoes({
   state,
   unlocked,
   onRecordObservation,
   onRecordMemory,
+  onRecordPattern,
 }: HallOfEchoesProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [pulseCount, setPulseCount] = useState(0);
   const [feedback, setFeedback] = useState("");
   const [memoryAttempt, setMemoryAttempt] = useState<MemoryEchoChoice[]>([]);
   const [memoryFeedback, setMemoryFeedback] = useState("");
+  const [patternFeedback, setPatternFeedback] = useState("");
   const [memoryDemoStep, setMemoryDemoStep] = useState(-1);
   const [isMemoryDemoPlaying, setIsMemoryDemoPlaying] = useState(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const observationRecorded = state.recordedFragments.includes("observation");
   const memoryRecorded = state.recordedFragments.includes("memory");
+  const patternRecorded = state.recordedFragments.includes("pattern");
 
   useEffect(() => {
     if (!isOpen || observationRecorded) return;
@@ -114,6 +120,22 @@ export function HallOfEchoes({
 
     setMemoryAttempt(nextAttempt);
     setMemoryFeedback(`Sequence matched: ${nextAttempt.length}/3.`);
+  }
+
+  function choosePatternEcho(choice: PatternEchoChoice) {
+    if (patternRecorded) return;
+
+    if (choice !== "open-ring") {
+      setPatternFeedback(
+        choice === "closed-ring"
+          ? "The pattern needs an open ring, not a closed ring. Try again."
+          : "The crescent faces the opposite direction. Try again."
+      );
+      return;
+    }
+
+    onRecordPattern();
+    setPatternFeedback("Echo Fragment III recorded — 3/3 Echo Fragments.");
   }
 
   function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -266,6 +288,86 @@ export function HallOfEchoes({
                         </p>
                       )}
                       <p>Echo Fragment II is already recorded.</p>
+                      <section aria-labelledby="pattern-echo-title">
+                        <h3 id="pattern-echo-title">Pattern Echo</h3>
+                        {patternRecorded ? (
+                          <>
+                            <p data-testid="pattern-fragment-lore">
+                              Pattern recorded: {PATTERN_LORE}
+                            </p>
+                            {patternFeedback && (
+                              <p
+                                role="status"
+                                aria-live="polite"
+                                data-testid="pattern-feedback"
+                              >
+                                {patternFeedback}
+                              </p>
+                            )}
+                            <p>Echo Fragment III is already recorded.</p>
+                          </>
+                        ) : (
+                          <>
+                            <p>
+                              The wall repeats this pattern. Choose the glyph
+                              that comes next.
+                            </p>
+                            <ol aria-label="Pattern Echo motif">
+                              <li>Open Ring</li>
+                              <li>Crescent</li>
+                              <li>Open Ring</li>
+                              <li>Crescent</li>
+                            </ol>
+                            {patternFeedback && (
+                              <p
+                                role="status"
+                                aria-live="polite"
+                                data-testid="pattern-feedback"
+                              >
+                                {patternFeedback}
+                              </p>
+                            )}
+                            <div
+                              role="group"
+                              aria-label="Pattern Echo choices"
+                              style={{
+                                display: "flex",
+                                justifyContent: "center",
+                                gap: 8,
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <button
+                                type="button"
+                                aria-label="Open Ring"
+                                onClick={() =>
+                                  choosePatternEcho("open-ring")
+                                }
+                              >
+                                Open Ring
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Closed Ring"
+                                onClick={() =>
+                                  choosePatternEcho("closed-ring")
+                                }
+                              >
+                                Closed Ring
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Reflected Crescent"
+                                onClick={() =>
+                                  choosePatternEcho("reflected-crescent")
+                                }
+                              >
+                                Reflected Crescent
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </section>
                     </>
                   ) : (
                     <>

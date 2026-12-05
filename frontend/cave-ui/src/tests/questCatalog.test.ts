@@ -18,8 +18,8 @@ const catalogSource = readFileSync(
 );
 const quests = parseQuestCatalog(catalogSource);
 
-test("loads all thirteen quests and keeps unavailable regions planned", () => {
-  assert.equal(quests.length, 13);
+test("loads all fifteen quests and keeps unavailable regions planned", () => {
+  assert.equal(quests.length, 15);
   assert.equal(getQuestStatus(quests[0], []), "available");
   assert.equal(getQuestStatus(quests[1], []), "locked");
   const forgottenForest = quests.find(
@@ -32,6 +32,29 @@ test("loads all thirteen quests and keeps unavailable regions planned", () => {
   );
   assert.equal(getQuestStatus(quests[3], ["warm-waters"]), "available");
   assert.match(quests[2].lore ?? "", /The Cave remembers what the world forgets/);
+});
+
+test("keeps Reflection Branch progression behind the scenario review", () => {
+  const beforeReview = completeQuestForEvent(
+    quests,
+    ["golden-bough", "shadow-wall"],
+    "reflection-branch-grown"
+  );
+  assert.equal(beforeReview.newlyCompleted, null);
+
+  const review = completeQuestForEvent(
+    quests,
+    ["golden-bough", "shadow-wall"],
+    "scenario-reflection-saved"
+  );
+  assert.equal(review.newlyCompleted?.id, "scenario-evidence-review");
+
+  const branch = completeQuestForEvent(
+    quests,
+    review.completedIds,
+    "reflection-branch-grown"
+  );
+  assert.equal(branch.newlyCompleted?.id, "reflection-branch");
 });
 
 test("blocks out-of-order events and completes each quest only once", () => {

@@ -35,11 +35,17 @@ import {
   parseQuestProgress,
   type QuestProgressStorage,
 } from "../quests/questProgress.ts";
+import {
+  isRecordForScenarioFixture,
+  type ScenarioLearningRecord,
+} from "../scenario/scenarioContracts.ts";
+import { parseScenarioLearningRecord } from "../scenario/scenarioLearning.ts";
 
-const STORAGE_KEY = "renzos-cave.phase1-checkpoint.v3";
+const STORAGE_KEY = "renzos-cave.phase1-checkpoint.v4";
+const VERSION_3_STORAGE_KEY = "renzos-cave.phase1-checkpoint.v3";
 const VERSION_2_STORAGE_KEY = "renzos-cave.phase1-checkpoint.v2";
 const VERSION_1_STORAGE_KEY = "renzos-cave.phase1-checkpoint.v1";
-const CHECKPOINT_VERSION = 3;
+const CHECKPOINT_VERSION = 4;
 const DEFAULT_PLAYER_POSITION = { x: 0, z: 10.5 };
 const PHASE1_STEPS: readonly Phase1StepId[] = [
   "landfall",
@@ -85,11 +91,16 @@ export interface Phase1CheckpointSnapshot {
   playerPosition: PlayerPosition;
   xp: number;
   hallOfEchoes?: HallOfEchoesState;
+  scenarioLearningRecord?: ScenarioLearningRecord | null;
 }
 
 export interface Phase1CheckpointLoad extends Phase1CheckpointSnapshot {
   hallOfEchoes: HallOfEchoesState;
   notice: string | null;
+}
+
+export interface Phase1CheckpointSaveOptions {
+  completeScenarioQuestFromRecord?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -149,7 +160,30 @@ function isPercent(value: unknown): value is number {
 
 function parseBranch(value: unknown): TeleTreeBranch | null {
   if (!isRecord(value)) return null;
-  const { id, title, relic, insight, chain } = value;
+  const {
+    id,
+    title,
+    relic,
+    insight,
+    chain,
+    source,
+    scenarioId,
+    reflectionId,
+    patternRef,
+    createdAt,
+    unlocked,
+    reflectionCompleted,
+    hallPatternCompleted,
+  } = value;
+  const hasProvenance =
+    source !== undefined ||
+    scenarioId !== undefined ||
+    reflectionId !== undefined ||
+    patternRef !== undefined ||
+    createdAt !== undefined ||
+    unlocked !== undefined ||
+    reflectionCompleted !== undefined ||
+    hallPatternCompleted !== undefined;
   if (
     typeof id !== "string" ||
     id.trim().length === 0 ||
@@ -163,7 +197,31 @@ function parseBranch(value: unknown): TeleTreeBranch | null {
     chain.length !== 3 ||
     chain[0] !== "Observation" ||
     chain[1] !== "Shadow" ||
-    chain[2] !== "Belief"
+    chain[2] !== "Belief" ||
+    (hasProvenance &&
+      (source !== "scenario-event" ||
+        (scenarioId !== undefined &&
+          (typeof scenarioId !== "string" ||
+            !/^evt-[a-z0-9][a-z0-9-]{2,63}$/.test(scenarioId))) ||
+        (reflectionId !== undefined &&
+          (typeof reflectionId !== "string" ||
+            !/^[a-z0-9][a-z0-9-]{1,63}$/.test(reflectionId))) ||
+        (patternRef !== undefined &&
+          (typeof patternRef !== "string" ||
+            !/^[a-z0-9][a-z0-9._-]{1,63}$/.test(patternRef))) ||
+        (createdAt !== undefined &&
+          (typeof createdAt !== "string" ||
+            !Number.isFinite(Date.parse(createdAt)))) ||
+        (unlocked !== undefined && typeof unlocked !== "boolean") ||
+        (reflectionCompleted !== undefined &&
+          typeof reflectionCompleted !== "boolean") ||
+        (hallPatternCompleted !== undefined &&
+          typeof hallPatternCompleted !== "boolean"))) ||
+    (id === "reflection" &&
+      (source !== "scenario-event" ||
+        unlocked !== true ||
+        reflectionCompleted !== true ||
+        hallPatternCompleted !== true))
   ) {
     return null;
   }
@@ -173,6 +231,28 @@ function parseBranch(value: unknown): TeleTreeBranch | null {
     relic: relic.trim(),
     insight: insight.trim(),
     chain: ["Observation", "Shadow", "Belief"],
+    ...(hasProvenance
+      ? {
+          source: "scenario-event" as const,
+          ...(typeof scenarioId === "string"
+            ? { scenarioId: scenarioId.trim() }
+            : {}),
+          ...(typeof reflectionId === "string"
+            ? { reflectionId: reflectionId.trim() }
+            : {}),
+          ...(typeof patternRef === "string"
+            ? { patternRef: patternRef.trim() }
+            : {}),
+          ...(typeof createdAt === "string" ? { createdAt } : {}),
+          ...(typeof unlocked === "boolean" ? { unlocked } : {}),
+          ...(typeof reflectionCompleted === "boolean"
+            ? { reflectionCompleted }
+            : {}),
+          ...(typeof hallPatternCompleted === "boolean"
+            ? { hallPatternCompleted }
+            : {}),
+        }
+      : {}),
   };
 }
 
@@ -333,6 +413,9 @@ function getPhase1Xp(state: Phase1State): number {
     (state.shadowWallObserved ? 50 : 0) +
     (state.shadowWallChallengeCompleted ? 100 : 0) +
     (state.teleTreeBranches.length > 0 ? 100 : 0) +
+    (state.teleTreeBranches.some((branch) => branch.id === "reflection")
+      ? 50
+      : 0) +
     (state.firstChamberRelicRecovered ? 100 : 0)
   );
 }
@@ -383,7 +466,9 @@ function advancePhaseFromQuestProgress(
 function addQuestProgressFromPhase(
   phase1State: Phase1State,
   completedQuestIds: readonly string[],
-  quests: readonly QuestDefinition[]
+  quests: readonly QuestDefinition[],
+  scenarioLearningRecord: ScenarioLearningRecord | null,
+  completeScenarioQuestFromRecord = true
 ): string[] {
   let ids = [...completedQuestIds];
   const recordEvent = (event: string) => {
@@ -396,6 +481,15 @@ function addQuestProgressFromPhase(
   if (phase1State.ancientTabletRead) recordEvent("ancient-tablet-read");
   if (phase1State.firstChamberRelicRecovered) {
     recordEvent("first-chamber-relic-recovered");
+  }
+  if (
+    completeScenarioQuestFromRecord &&
+    isRecordForScenarioFixture(scenarioLearningRecord)
+  ) {
+    recordEvent("scenario-reflection-saved");
+  }
+  if (phase1State.teleTreeBranches.some((branch) => branch.id === "reflection")) {
+    recordEvent("reflection-branch-grown");
   }
   return ids;
 }
@@ -418,7 +512,8 @@ function restoreLegacyProgress(
   const completedQuestIds = addQuestProgressFromPhase(
     phase1State,
     questProgress.completedQuestIds,
-    quests
+    quests,
+    null
   );
   return {
     phase1State,
@@ -430,6 +525,7 @@ function restoreLegacyProgress(
     playerPosition: { ...DEFAULT_PLAYER_POSITION },
     xp: getPhase1Xp(phase1State),
     hallOfEchoes: createHallOfEchoesState(),
+    scenarioLearningRecord: null,
     notice: combineNotices([checkpointNotice, questProgress.notice]),
   };
 }
@@ -449,6 +545,7 @@ export function loadPhase1Checkpoint(
   try {
     const serialized =
       storage.getItem(STORAGE_KEY) ??
+      storage.getItem(VERSION_3_STORAGE_KEY) ??
       storage.getItem(VERSION_2_STORAGE_KEY) ??
       storage.getItem(VERSION_1_STORAGE_KEY);
     if (serialized === null) {
@@ -460,6 +557,7 @@ export function loadPhase1Checkpoint(
       !isRecord(document) ||
       (document.version !== 1 &&
         document.version !== 2 &&
+        document.version !== 3 &&
         document.version !== CHECKPOINT_VERSION)
     ) {
       throw new Error("the checkpoint version is unsupported");
@@ -473,6 +571,16 @@ export function loadPhase1Checkpoint(
     );
     const hallOfEchoes =
       parsedHallOfEchoes ?? createHallOfEchoesState();
+    const rawScenarioLearningRecord = document.scenarioLearningRecord;
+    const scenarioLearningRecord =
+      rawScenarioLearningRecord === undefined ||
+      rawScenarioLearningRecord === null
+        ? null
+        : parseScenarioLearningRecord(rawScenarioLearningRecord);
+    const invalidScenarioLearningRecord =
+      rawScenarioLearningRecord !== undefined &&
+      rawScenarioLearningRecord !== null &&
+      scenarioLearningRecord === null;
     let xp: number | null = null;
     if (document.xp === undefined && phase1State) {
       xp = getPhase1Xp(phase1State);
@@ -483,7 +591,7 @@ export function loadPhase1Checkpoint(
     ) {
       xp = document.xp;
     }
-    const questProgress = parseQuestProgress(
+    const parsedQuestProgress = parseQuestProgress(
       document.completedQuestIds,
       quests
     );
@@ -496,14 +604,56 @@ export function loadPhase1Checkpoint(
       throw new Error("the checkpoint contains invalid Cave state");
     }
 
+    const scenarioBranch = phase1State.teleTreeBranches.find(
+      (branch) => branch.id === "reflection"
+    );
+    const validScenarioBranch =
+      scenarioBranch !== undefined &&
+      phase1State.teleTreeBranches.some(
+        (branch) => branch.id === "root-belief-branch"
+      ) &&
+      isRecordForScenarioFixture(scenarioLearningRecord) &&
+      hallOfEchoes.recordedFragments.includes("pattern") &&
+      scenarioBranch.source === "scenario-event" &&
+      (scenarioBranch.scenarioId === undefined ||
+        scenarioBranch.scenarioId === scenarioLearningRecord.eventId) &&
+      (scenarioBranch.reflectionId === undefined ||
+        scenarioBranch.reflectionId === scenarioLearningRecord.promptId) &&
+      (scenarioBranch.patternRef === undefined ||
+        scenarioBranch.patternRef === "hall-of-echoes.pattern") &&
+      scenarioBranch.unlocked === true &&
+      scenarioBranch.reflectionCompleted === true &&
+      scenarioBranch.hallPatternCompleted === true;
+    const invalidScenarioBranch =
+      scenarioBranch !== undefined && !validScenarioBranch;
+    const restoredPhase1State =
+      invalidScenarioBranch && phase1State
+        ? {
+            ...phase1State,
+            teleTreeBranches: phase1State.teleTreeBranches.filter(
+              (branch) => branch.id !== "reflection"
+            ),
+          }
+        : phase1State;
+    const questProgress = invalidScenarioLearningRecord || invalidScenarioBranch
+      ? {
+          ...parsedQuestProgress,
+          completedQuestIds: parsedQuestProgress.completedQuestIds.filter(
+            (id) =>
+              id !== "scenario-evidence-review" && id !== "reflection-branch"
+          ),
+        }
+      : parsedQuestProgress;
     const advancedPhase1State = advancePhaseFromQuestProgress(
-      phase1State,
+      restoredPhase1State,
       questProgress.completedQuestIds
     );
     const completedQuestIds = addQuestProgressFromPhase(
       advancedPhase1State,
       questProgress.completedQuestIds,
-      quests
+      quests,
+      invalidScenarioLearningRecord ? null : scenarioLearningRecord,
+      false
     );
     const synchronizedCaveState = syncPhase1ToChamberState(
       {
@@ -518,10 +668,22 @@ export function loadPhase1Checkpoint(
       caveState: synchronizedCaveState,
       completedQuestIds,
       playerPosition,
-      xp,
+      xp:
+        invalidScenarioBranch && xp >= 50
+          ? xp - 50
+          : xp,
       hallOfEchoes,
+      scenarioLearningRecord: invalidScenarioLearningRecord
+        ? null
+        : scenarioLearningRecord,
       notice: combineNotices([
         questProgress.notice,
+        invalidScenarioLearningRecord
+          ? "Saved scenario learning record was invalid; scenario progress was reset."
+          : null,
+        invalidScenarioBranch
+          ? "Saved Reflection Branch prerequisites were invalid; the branch was removed."
+          : null,
         parsedHallOfEchoes
           ? null
           : "Saved Hall of Echoes state was invalid; Hall progress was reset.",
@@ -540,7 +702,8 @@ export function loadPhase1Checkpoint(
 export function savePhase1Checkpoint(
   storage: QuestProgressStorage | null,
   checkpoint: Phase1CheckpointSnapshot,
-  quests: readonly QuestDefinition[]
+  quests: readonly QuestDefinition[],
+  options: Phase1CheckpointSaveOptions = {}
 ): string | null {
   if (!storage) {
     return "Browser storage is unavailable; the Cave checkpoint will not persist.";
@@ -550,6 +713,10 @@ export function savePhase1Checkpoint(
   const caveState = parseCaveWorldState(checkpoint.caveState);
   const playerPosition = parsePlayerPosition(checkpoint.playerPosition);
   const hallOfEchoes = parseHallOfEchoesState(checkpoint.hallOfEchoes);
+  const scenarioLearningRecord =
+    checkpoint.scenarioLearningRecord == null
+      ? null
+      : parseScenarioLearningRecord(checkpoint.scenarioLearningRecord);
   const questProgress = parseQuestProgress(
     checkpoint.completedQuestIds,
     quests
@@ -559,10 +726,36 @@ export function savePhase1Checkpoint(
     !caveState ||
     !playerPosition ||
     !hallOfEchoes ||
+    (checkpoint.scenarioLearningRecord != null &&
+      !scenarioLearningRecord) ||
     !Number.isSafeInteger(checkpoint.xp) ||
     checkpoint.xp < 0
   ) {
     return "Cave checkpoint could not be saved because its state is invalid.";
+  }
+
+  const reflectionBranch = phase1State.teleTreeBranches.find(
+    (branch) => branch.id === "reflection"
+  );
+  if (
+    reflectionBranch &&
+    (!phase1State.teleTreeBranches.some(
+      (branch) => branch.id === "root-belief-branch"
+    ) ||
+      !isRecordForScenarioFixture(scenarioLearningRecord) ||
+      !hallOfEchoes.recordedFragments.includes("pattern") ||
+      reflectionBranch.source !== "scenario-event" ||
+      (reflectionBranch.scenarioId !== undefined &&
+        reflectionBranch.scenarioId !== scenarioLearningRecord.eventId) ||
+      (reflectionBranch.reflectionId !== undefined &&
+        reflectionBranch.reflectionId !== scenarioLearningRecord.promptId) ||
+      (reflectionBranch.patternRef !== undefined &&
+        reflectionBranch.patternRef !== "hall-of-echoes.pattern") ||
+      reflectionBranch.unlocked !== true ||
+      reflectionBranch.reflectionCompleted !== true ||
+      reflectionBranch.hallPatternCompleted !== true)
+  ) {
+    return "Cave checkpoint could not be saved because Reflection Branch prerequisites are missing.";
   }
 
   const advancedPhase1State = advancePhaseFromQuestProgress(
@@ -572,7 +765,9 @@ export function savePhase1Checkpoint(
   const completedQuestIds = addQuestProgressFromPhase(
     advancedPhase1State,
     questProgress.completedQuestIds,
-    quests
+    quests,
+    scenarioLearningRecord,
+    options.completeScenarioQuestFromRecord ?? true
   );
   const synchronizedCaveState = syncPhase1ToChamberState(
     {
@@ -593,6 +788,7 @@ export function savePhase1Checkpoint(
         playerPosition,
         xp: checkpoint.xp,
         hallOfEchoes,
+        scenarioLearningRecord,
       })
     );
     return questProgress.notice;

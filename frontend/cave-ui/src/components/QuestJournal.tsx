@@ -14,6 +14,8 @@ interface QuestJournalProps {
   notice: string | null;
   hallOfEchoes: HallOfEchoesState;
   hallUnlocked: boolean;
+  scenarioUnlocked: boolean;
+  hallPatternRecorded: boolean;
 }
 
 const STATUS_LABELS = {
@@ -29,6 +31,8 @@ export function QuestJournal({
   notice,
   hallOfEchoes,
   hallUnlocked,
+  scenarioUnlocked,
+  hallPatternRecorded,
 }: QuestJournalProps) {
   const hallFragmentRows: Array<{
     id: HallOfEchoFragmentId;
@@ -84,11 +88,28 @@ export function QuestJournal({
       )}
       <ol style={{ display: "grid", gap: 8, paddingLeft: 24 }}>
         {quests.map((quest) => {
-          const status = getQuestStatus(quest, completedQuestIds);
+          const catalogStatus = getQuestStatus(quest, completedQuestIds);
+          const scenarioLocked =
+            quest.id === "scenario-evidence-review" && !scenarioUnlocked;
+          const patternLocked =
+            quest.id === "reflection-branch" &&
+            completedQuestIds.includes("scenario-evidence-review") &&
+            !hallPatternRecorded;
+          const status =
+            catalogStatus === "completed"
+              ? catalogStatus
+              : scenarioLocked || patternLocked
+                ? "locked"
+                : catalogStatus;
           const unmet = getUnmetPrerequisites(quest, completedQuestIds);
           const prerequisiteTitles = unmet
             .map((id) => quests.find((candidate) => candidate.id === id)?.title)
             .filter((title): title is string => Boolean(title));
+          const lockExplanation = scenarioLocked
+            ? "Complete Phase 1 and grow the first TELE-TREE root."
+            : patternLocked
+              ? "Record the Hall of Echoes Pattern Fragment."
+              : null;
 
           return (
             <li
@@ -129,7 +150,8 @@ export function QuestJournal({
               )}
               {status === "locked" && (
                 <div style={{ marginTop: 3, fontSize: 12, color: "#4b5563" }}>
-                  Unlocks after: {prerequisiteTitles.join(", ")}
+                  {lockExplanation ??
+                    `Unlocks after: ${prerequisiteTitles.join(", ")}`}
                 </div>
               )}
             </li>

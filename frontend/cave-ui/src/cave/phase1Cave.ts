@@ -14,6 +14,46 @@ export interface TeleTreeBranch {
   chain: readonly ["Observation", "Shadow", "Belief"];
   relic: string;
   insight: string;
+  source?: "scenario-event";
+  scenarioId?: string;
+  reflectionId?: string;
+  patternRef?: string;
+  createdAt?: string;
+  unlocked?: boolean;
+  reflectionCompleted?: boolean;
+  hallPatternCompleted?: boolean;
+}
+
+export interface ReflectionTeleTreeBranch extends TeleTreeBranch {
+  id: "reflection";
+  source: "scenario-event";
+  unlocked: true;
+  reflectionCompleted: true;
+  hallPatternCompleted: true;
+}
+
+export interface TeleTreeBranchGrowthRequest {
+  branchId: "reflection";
+  source: "scenario-event";
+  scenarioId?: string;
+  reflectionId?: string;
+  patternRef?: string;
+  createdAt?: string;
+}
+
+export type TeleTreeBranchGrowthReason =
+  | "ROOT_NOT_UNLOCKED"
+  | "REFLECTION_NOT_COMPLETE"
+  | "PATTERN_NOT_RECORDED"
+  | "BRANCH_ALREADY_EXISTS"
+  | "INVALID_REQUEST";
+
+export interface TeleTreeBranchGrowthResult {
+  state: Phase1State;
+  branch: TeleTreeBranch | null;
+  success: boolean;
+  reason?: TeleTreeBranchGrowthReason;
+  newlyCreated: boolean;
 }
 
 export const HALL_OF_ECHOES_FRAGMENT_IDS = [
@@ -293,6 +333,102 @@ export function growFirstTeleTree(
         ? state.teleTreeBranches
         : [...state.teleTreeBranches, firstBranch],
     },
+  };
+}
+
+export function growTeleTreeBranch(
+  state: Phase1State,
+  request: TeleTreeBranchGrowthRequest,
+  preconditions: {
+    reflectionCompleted: boolean;
+    hallPatternRecorded: boolean;
+  }
+): TeleTreeBranchGrowthResult {
+  if (
+    request.branchId !== "reflection" ||
+    request.source !== "scenario-event" ||
+    (request.scenarioId !== undefined &&
+      !/^evt-[a-z0-9][a-z0-9-]{2,63}$/.test(request.scenarioId)) ||
+    (request.reflectionId !== undefined &&
+      !/^[a-z0-9][a-z0-9-]{1,63}$/.test(request.reflectionId)) ||
+    (request.patternRef !== undefined &&
+      !/^[a-z0-9][a-z0-9._-]{1,63}$/.test(request.patternRef)) ||
+    (request.createdAt !== undefined &&
+      !Number.isFinite(Date.parse(request.createdAt)))
+  ) {
+    return {
+      state,
+      branch: null,
+      success: false,
+      newlyCreated: false,
+      reason: "INVALID_REQUEST",
+    };
+  }
+
+  if (!state.teleTreeBranches.some((branch) => branch.id === "root-belief-branch")) {
+    return {
+      state,
+      branch: null,
+      success: false,
+      newlyCreated: false,
+      reason: "ROOT_NOT_UNLOCKED",
+    };
+  }
+  const existing = state.teleTreeBranches.find(
+    (branch) => branch.id === request.branchId
+  );
+  if (existing) {
+    return {
+      state,
+      branch: existing,
+      success: true,
+      newlyCreated: false,
+      reason: "BRANCH_ALREADY_EXISTS",
+    };
+  }
+  if (!preconditions.reflectionCompleted) {
+    return {
+      state,
+      branch: null,
+      success: false,
+      newlyCreated: false,
+      reason: "REFLECTION_NOT_COMPLETE",
+    };
+  }
+  if (!preconditions.hallPatternRecorded) {
+    return {
+      state,
+      branch: null,
+      success: false,
+      newlyCreated: false,
+      reason: "PATTERN_NOT_RECORDED",
+    };
+  }
+
+  const branch: ReflectionTeleTreeBranch = {
+    id: request.branchId,
+    title: "Reflection Branch: Evidence into Understanding",
+    chain: ["Observation", "Shadow", "Belief"],
+    relic: "Evidence Chronicle",
+    insight:
+      "Compare the evidence, preserve uncertainty, and reflect before drawing a conclusion.",
+    source: request.source,
+    ...(request.scenarioId ? { scenarioId: request.scenarioId } : {}),
+    ...(request.reflectionId ? { reflectionId: request.reflectionId } : {}),
+    ...(request.patternRef ? { patternRef: request.patternRef } : {}),
+    ...(request.createdAt ? { createdAt: request.createdAt } : {}),
+    unlocked: true,
+    reflectionCompleted: true,
+    hallPatternCompleted: true,
+  };
+  return {
+    state: {
+      ...state,
+      teleTreeBranches: [...state.teleTreeBranches, branch],
+    },
+    branch,
+    success: true,
+    newlyCreated: true,
   };
 }
 
