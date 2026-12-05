@@ -170,11 +170,11 @@ Reuse the Cave checkpoint and quest systems. Do not add a separate save store.
    fragments are recorded.
 4. Repeating an interaction or completion event does not duplicate the quest,
    lore entry, Civilization Fragment II, or 100 XP.
-5. A v3 checkpoint round-trip preserves each fragment flag,
-   `civilizationFragmentII`, `xpAwarded`, quest ID, lore, XP, and player
-   position.
-6. A version-2 checkpoint migrates to version 3 with all Echo Fragments unset,
-   while preserving route state, completed quests, XP, and position.
+5. A v4 checkpoint round-trip preserves each fragment flag,
+   `civilizationFragmentII`, `xpAwarded`, XP, and player position.
+6. Version-3 and version-2 checkpoints load with valid existing Hall state
+   preserved, or default Hall state when absent, while preserving valid route
+   state, completed quests, XP, and position.
 7. A version-1 checkpoint still migrates through the supported migration
    chain; all Echo Fragments default to unset and prior fields retain their
    existing migration behavior.
@@ -183,6 +183,9 @@ Reuse the Cave checkpoint and quest systems. Do not add a separate save store.
 9. Malformed or unknown fragment values do not complete the quest, award XP,
    or discard otherwise valid Cave progress; reset Hall progress to defaults
    and show a notice.
+10. Out-of-order fragment lists are rejected on save and reset only Hall
+    progress on load, preserving otherwise valid Cave progress and showing a
+    notice.
 
 ### Fragment I acceptance criteria
 

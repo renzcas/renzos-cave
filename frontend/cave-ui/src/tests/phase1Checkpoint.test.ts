@@ -661,3 +661,53 @@ test("resets malformed Hall data without discarding a valid Cave checkpoint", ()
   assert.deepEqual(restored.hallOfEchoes, createHallOfEchoesState());
   assert.match(restored.notice ?? "", /Hall of Echoes state was invalid/);
 });
+
+test("rejects out-of-order Hall fragments when saving a checkpoint", () => {
+  const { storage } = createStorage();
+  const phase1State = claimPhase1GoldenBough(createPhase1State());
+  const hallOfEchoes: HallOfEchoesState = {
+    recordedFragments: ["memory", "observation"],
+    civilizationFragmentII: false,
+    xpAwarded: false,
+  };
+  const checkpoint = {
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds: ["golden-bough"],
+    playerPosition: { x: 2, z: 3 },
+    xp: 75,
+    hallOfEchoes,
+  };
+
+  assert.match(
+    savePhase1Checkpoint(storage, checkpoint, quests) ?? "",
+    /state is invalid/i
+  );
+});
+
+test("resets persisted out-of-order Hall fragments without discarding Cave progress", () => {
+  const { storage, values } = createStorage();
+  const phase1State = claimPhase1GoldenBough(createPhase1State());
+  const checkpoint = {
+    version: 4,
+    phase1State,
+    caveState: syncPhase1ToChamberState(initialCaveState, phase1State),
+    completedQuestIds: ["golden-bough"],
+    playerPosition: { x: 2, z: 3 },
+    xp: 75,
+    hallOfEchoes: {
+      recordedFragments: ["memory", "observation", "pattern"],
+      civilizationFragmentII: true,
+      xpAwarded: true,
+    },
+  };
+  values.set(checkpointKey, JSON.stringify(checkpoint));
+
+  const restored = loadPhase1Checkpoint(storage, quests);
+
+  assert.deepEqual(restored.phase1State, phase1State);
+  assert.deepEqual(restored.playerPosition, checkpoint.playerPosition);
+  assert.equal(restored.xp, checkpoint.xp);
+  assert.deepEqual(restored.hallOfEchoes, createHallOfEchoesState());
+  assert.match(restored.notice ?? "", /Hall of Echoes state was invalid/);
+});

@@ -136,7 +136,14 @@ function parseHallOfEchoesState(value: unknown): HallOfEchoesState | null {
     recordedFragments.push(fragment);
   }
 
-  if (new Set(recordedFragments).size !== recordedFragments.length) return null;
+  if (
+    new Set(recordedFragments).size !== recordedFragments.length ||
+    recordedFragments.some(
+      (fragment, index) => HALL_OF_ECHOES_FRAGMENT_IDS[index] !== fragment
+    )
+  ) {
+    return null;
+  }
   const allFragmentsRecorded = HALL_OF_ECHOES_FRAGMENT_IDS.every((fragment) =>
     recordedFragments.includes(fragment)
   );
